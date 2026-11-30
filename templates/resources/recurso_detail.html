@@ -3,13 +3,13 @@
 {% block title %}{{ recurso.titulo }} — AulaCompartida{% endblock %}
 
 {% block content %}
-<section class="max-w-4xl mx-auto px-4 py-8">
-  <article class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+<section class="max-w-4xl mx-auto px-4 md:px-6 py-8">
+  <article class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6">
     <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
       <span class="inline-block text-xs font-medium px-2 py-1 rounded-full bg-blue-100 text-blue-700">
         {{ recurso.get_tipo_display }}
       </span>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
         <span class="text-sm text-gray-500">{{ recurso.fecha_creacion|date:"d M Y" }}</span>
         {% if user == recurso.autor %}
           <a href="{% url 'resources:recurso_editar' recurso.pk %}" class="text-sm font-medium text-blue-600 hover:text-blue-800">Editar</a>
@@ -19,8 +19,8 @@
       </div>
     </div>
 
-    <h1 class="text-2xl font-bold text-gray-900 mb-2">{{ recurso.titulo }}</h1>
-    <p class="text-gray-700 mb-4">{{ recurso.descripcion|default:"Sin descripción." }}</p>
+    <h1 class="text-xl sm:text-2xl font-bold text-gray-900 mb-2 break-words">{{ recurso.titulo }}</h1>
+    <p class="text-gray-700 mb-4 break-words">{{ recurso.descripcion|default:"Sin descripción." }}</p>
 
     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-6">
       <div>
@@ -63,13 +63,13 @@
       {% if recurso.archivos.all %}
         <ul class="space-y-3">
           {% for archivo in recurso.archivos.all %}
-            <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-3">
-              <div>
-                <p class="font-medium text-gray-900">{{ archivo.nombre_original }}</p>
+            <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 p-3">
+              <div class="min-w-0">
+                <p class="font-medium text-gray-900 break-words">{{ archivo.nombre_original }}</p>
                 <p class="text-sm text-gray-500">{{ archivo.tamano_bytes|filesizeformat }}</p>
               </div>
               <a href="{% url 'resources:archivo_descargar' archivo.pk %}"
-                 class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg px-4 py-2">
+                 class="w-full sm:w-auto text-center bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg px-4 py-2">
                 Descargar
               </a>
             </li>

@@ -5,15 +5,15 @@
 {% block content %}
 <!-- HERO -->
 <section class="bg-gradient-to-b from-blue-50 to-white">
-  <div class="max-w-5xl mx-auto px-4 py-16 text-center">
-    <h1 class="text-4xl md:text-5xl font-bold text-gray-900 mb-4">AulaCompartida</h1>
-    <p class="text-lg text-gray-600 mb-8">El conocimiento crece cuando se comparte.</p>
+  <div class="max-w-5xl mx-auto px-4 md:px-6 py-12 md:py-16 text-center">
+    <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 mb-4">AulaCompartida</h1>
+    <p class="text-base sm:text-lg text-gray-600 mb-8">El conocimiento crece cuando se comparte.</p>
 
-    <form action="{% url 'core:search' %}" method="get" class="max-w-2xl mx-auto flex gap-2">
+    <form action="{% url 'core:search' %}" method="get" class="max-w-2xl mx-auto flex flex-col sm:flex-row gap-2">
       <input type="text" name="q" placeholder="Buscar apuntes, libros, exámenes…"
-             class="flex-1 rounded-lg border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+             class="w-full flex-1 rounded-lg border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
       <button type="submit"
-              class="bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-6 py-3">
+              class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-6 py-3">
         Buscar
       </button>
     </form>
@@ -32,9 +32,9 @@
 </section>
 
 <!-- RECURSOS RECIENTES -->
-<section class="max-w-6xl mx-auto px-4 py-12">
-  <div class="flex items-end justify-between mb-6">
-    <h2 class="text-2xl font-bold text-gray-900">Recursos recientes</h2>
+<section class="max-w-6xl mx-auto px-4 md:px-6 py-12">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+    <h2 class="text-xl md:text-2xl font-bold text-gray-900">Recursos recientes</h2>
     <a href="{% url 'core:search' %}" class="text-sm text-blue-600 hover:text-blue-800">Ver todos →</a>
   </div>
 
@@ -45,7 +45,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="bg-white rounded-xl border border-dashed border-gray-300 p-12 text-center">
+    <div class="bg-white rounded-xl border border-dashed border-gray-300 p-8 sm:p-12 text-center">
       <p class="text-gray-500 mb-4">Aún no hay recursos publicados.</p>
       <a href="{% url 'resources:recurso_create' %}" class="inline-block rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700">
         Publica el primero →
@@ -55,9 +55,9 @@
 </section>
 
 <!-- CÓMO FUNCIONA -->
-<section class="bg-blue-50 py-16 mt-12">
-  <div class="max-w-5xl mx-auto px-4 text-center">
-    <h2 class="text-2xl font-bold text-gray-900 mb-10">¿Cómo funciona?</h2>
+<section class="bg-blue-50 py-12 md:py-16 mt-12">
+  <div class="max-w-5xl mx-auto px-4 md:px-6 text-center">
+    <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-8 md:mb-10">¿Cómo funciona?</h2>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
       <div>
         <div class="text-3xl mb-2">1</div>

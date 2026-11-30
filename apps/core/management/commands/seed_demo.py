@@ -87,6 +87,501 @@ ASIGNATURAS = {
         ],
         4: ['Operación de Sistemas de IA', 'Mantenimiento y Reparación'],
     },
+    'AGR': {
+        1: [
+            'Botánica General',
+            'Química General',
+            'Matemática I',
+            'Física I',
+        ],
+        2: [
+            'Bioquímica',
+            'Fisiología Vegetal',
+            'Genética',
+            'Microbiología Agrícola',
+        ],
+        3: [
+            'Edafología',
+            'Fitopatología I',
+            'Entomología Agrícola',
+            'Riego y Drenaje',
+        ],
+        4: [
+            'Producción de Cultivos I',
+            'Producción de Cultivos II',
+            'Protección Vegetal',
+        ],
+        5: [
+            'Gestión de Empresas Agropecuarias',
+            'Extensión Rural',
+            'Trabajo de Diploma',
+        ],
+    },
+    'MVZ': {
+        1: [
+            'Anatomía Veterinaria I',
+            'Histología y Embriología',
+            'Bioquímica',
+            'Física Biológica',
+        ],
+        2: [
+            'Fisiología Veterinaria',
+            'Microbiología Veterinaria',
+            'Inmunología',
+            'Propedéutica y Semiología',
+        ],
+        3: [
+            'Patología Veterinaria',
+            'Farmacología',
+            'Toxicología',
+            'Alimentación de Animales',
+        ],
+        4: [
+            'Epidemiología Veterinaria',
+            'Medicina de Rumiantes',
+            'Medicina de Pequeños Animales',
+            'Mejora Genética',
+        ],
+        5: [
+            'Sistemas de Producción Animal',
+            'Comercialización Agropecuaria',
+            'Práctica Veterinaria y Zootécnica',
+        ],
+    },
+    'ECO': {
+        1: [
+            'Matemática Superior',
+            'Microeconomía I',
+            'Contabilidad General',
+            'Historia Económica',
+        ],
+        2: [
+            'Macroeconomía I',
+            'Estadística',
+            'Finanzas Públicas',
+            'Economía Política',
+        ],
+        3: [
+            'Microeconomía II',
+            'Macroeconomía II',
+            'Economía Internacional',
+            'Econometría',
+        ],
+        4: [
+            'Planificación Económica',
+            'Economía Cubana',
+            'Gestión de Proyectos',
+        ],
+    },
+    'CON': {
+        1: [
+            'Contabilidad Básica',
+            'Matemática Financiera',
+            'Economía I',
+            'Informática Aplicada',
+        ],
+        2: ['Contabilidad Intermedia', 'Costos', 'Finanzas I', 'Estadística'],
+        3: [
+            'Contabilidad Superior',
+            'Auditoría',
+            'Finanzas II',
+            'Análisis Financiero',
+        ],
+        4: [
+            'Contabilidad Gerencial',
+            'Tributación',
+            'Control Interno',
+            'Práctica Contable',
+        ],
+    },
+    'TUR': {
+        1: [
+            'Introducción al Turismo',
+            'Geografía Turística',
+            'Historia del Turismo',
+            'Inglés I',
+        ],
+        2: [
+            'Gestión de Empresas Turísticas',
+            'Patrimonio Cultural',
+            'Marketing Turístico',
+            'Inglés II',
+        ],
+        3: [
+            'Planificación Turística',
+            'Turismo Sostenible',
+            'Alojamiento y Restauración',
+            'Francés I',
+        ],
+        4: [
+            'Gestión de Destinos',
+            'Eventos y Congresos',
+            'Calidad Turística',
+        ],
+    },
+    'DER': {
+        1: [
+            'Derecho Romano',
+            'Teoría del Estado',
+            'Historia del Derecho',
+            'Introducción al Derecho',
+        ],
+        2: [
+            'Derecho Civil I (Personas)',
+            'Derecho Penal I',
+            'Derecho Constitucional',
+            'Derecho Administrativo',
+        ],
+        3: [
+            'Derecho Civil II (Obligaciones)',
+            'Derecho Penal II',
+            'Derecho Laboral',
+            'Derecho Mercantil',
+        ],
+        4: [
+            'Derecho Procesal Civil',
+            'Derecho Procesal Penal',
+            'Derecho Internacional Público',
+            'Filosofía del Derecho',
+        ],
+        5: [
+            'Derecho de Familia',
+            'Derecho Agrario',
+            'Práctica Jurídica',
+        ],
+    },
+    'PSI': {
+        1: [
+            'Historia de la Psicología',
+            'Psicología General',
+            'Biología Humana',
+            'Filosofía',
+        ],
+        2: [
+            'Psicología del Desarrollo',
+            'Psicología Social',
+            'Estadística',
+            'Métodos de Investigación',
+        ],
+        3: [
+            'Psicología Cognitiva',
+            'Psicopatología',
+            'Psicología Educativa',
+            'Psicodiagnóstico',
+        ],
+        4: [
+            'Psicología Clínica',
+            'Psicología Organizacional',
+            'Intervención Psicosocial',
+            'Ética Profesional',
+        ],
+    },
+    'SOC': {
+        1: [
+            'Introducción a la Sociología',
+            'Historia de la Sociología',
+            'Metodología de la Investigación Social',
+            'Estadística Social',
+        ],
+        2: [
+            'Sociología del Trabajo',
+            'Sociología de la Familia',
+            'Teoría Sociológica Clásica',
+            'Sociología Política',
+        ],
+        3: [
+            'Sociología Rural',
+            'Sociología Urbana',
+            'Movimientos Sociales',
+            'Análisis de Datos Cualitativos',
+        ],
+        4: [
+            'Sociología del Desarrollo',
+            'Sociología de la Cultura',
+            'Taller de Investigación',
+        ],
+    },
+    'COM': {
+        1: [
+            'Teoría de la Comunicación',
+            'Historia de la Comunicación',
+            'Lengua Española',
+            'Inglés',
+        ],
+        2: [
+            'Comunicación Organizacional',
+            'Comunicación Comunitaria',
+            'Redacción Periodística',
+            'Fotografía',
+        ],
+        3: [
+            'Comunicación Audiovisual',
+            'Diseño Gráfico',
+            'Comunicación Digital',
+            'Relaciones Públicas',
+        ],
+        4: [
+            'Planificación de la Comunicación',
+            'Comunicación Política',
+            'Ética de la Comunicación',
+        ],
+    },
+    'PER': {
+        1: [
+            'Introducción al Periodismo',
+            'Géneros Periodísticos I',
+            'Lengua Española',
+            'Historia de Cuba',
+        ],
+        2: [
+            'Géneros Periodísticos II',
+            'Periodismo Informativo',
+            'Redacción Periodística',
+            'Fotoperiodismo',
+        ],
+        3: [
+            'Periodismo Interpretativo',
+            'Periodismo de Investigación',
+            'Periodismo Digital',
+            'Radio y TV',
+        ],
+        4: [
+            'Periodismo Especializado',
+            'Gestión de Medios',
+            'Ética Periodística',
+        ],
+    },
+    'LEN': {
+        1: [
+            'Inglés I',
+            'Gramática Inglesa I',
+            'Fonética',
+            'Historia de la Lengua Inglesa',
+        ],
+        2: [
+            'Inglés II',
+            'Gramática Inglesa II',
+            'Literatura Inglesa I',
+            'Traducción I',
+        ],
+        3: [
+            'Inglés III',
+            'Literatura Inglesa II',
+            'Traducción II',
+            'Lingüística Aplicada',
+        ],
+        4: [
+            'Inglés IV',
+            'Literatura Norteamericana',
+            'Interpretación',
+            'Metodología de la Enseñanza',
+        ],
+    },
+    'IND': {
+        1: ['Cálculo I', 'Álgebra Lineal', 'Química General', 'Física I'],
+        2: ['Cálculo II', 'Física II', 'Estadística', 'Dibujo Técnico'],
+        3: [
+            'Investigación de Operaciones I',
+            'Termodinámica',
+            'Mecánica de Materiales',
+            'Economía',
+        ],
+        4: [
+            'Investigación de Operaciones II',
+            'Gestión de Calidad',
+            'Logística',
+            'Seguridad Industrial',
+        ],
+        5: [
+            'Gestión de Proyectos',
+            'Ergonomía',
+            'Simulación',
+            'Trabajo de Diploma',
+        ],
+    },
+    'MEC': {
+        1: ['Cálculo I', 'Álgebra Lineal', 'Química General', 'Física I'],
+        2: [
+            'Cálculo II',
+            'Física II',
+            'Mecánica Racional',
+            'Ciencia de los Materiales',
+        ],
+        3: [
+            'Termodinámica',
+            'Mecánica de Fluidos',
+            'Resistencia de Materiales',
+            'Teoría de Máquinas',
+        ],
+        4: [
+            'Diseño de Elementos de Máquinas',
+            'Tecnología de Fabricación',
+            'Mantenimiento Industrial',
+        ],
+        5: [
+            'Automatización',
+            'Gestión de Mantenimiento',
+            'Trabajo de Diploma',
+        ],
+    },
+    'IEL': {
+        1: ['Cálculo I', 'Álgebra Lineal', 'Química General', 'Física I'],
+        2: [
+            'Cálculo II',
+            'Física II',
+            'Circuitos Eléctricos I',
+            'Electrónica Básica',
+        ],
+        3: [
+            'Circuitos Eléctricos II',
+            'Máquinas Eléctricas I',
+            'Sistemas de Potencia',
+            'Control Automático',
+        ],
+        4: [
+            'Máquinas Eléctricas II',
+            'Protecciones Eléctricas',
+            'Instalaciones Eléctricas',
+        ],
+        5: [
+            'Sistemas Eléctricos de Potencia',
+            'Gestión de Energía',
+            'Trabajo de Diploma',
+        ],
+    },
+    'IBM': {
+        1: ['Cálculo I', 'Álgebra Lineal', 'Química General', 'Física I'],
+        2: [
+            'Cálculo II',
+            'Física II',
+            'Anatomía y Fisiología Humana',
+            'Circuitos Eléctricos',
+        ],
+        3: [
+            'Electrónica',
+            'Señales Biomédicas',
+            'Instrumentación Biomédica',
+            'Biomecánica',
+        ],
+        4: [
+            'Procesamiento de Imágenes Médicas',
+            'Equipos Médicos',
+            'Telemedicina',
+        ],
+        5: [
+            'Gestión de Tecnología Médica',
+            'Normativas',
+            'Trabajo de Diploma',
+        ],
+    },
+    'FAR': {
+        1: [
+            'Química General',
+            'Química Orgánica I',
+            'Botánica Farmacéutica',
+            'Matemática',
+        ],
+        2: [
+            'Química Analítica Cualitativa',
+            'Química Inorgánica',
+            'Física',
+            'Bioquímica',
+        ],
+        3: [
+            'Farmacognosia',
+            'Farmacología I',
+            'Toxicología',
+            'Química Analítica Cuantitativa',
+        ],
+        4: [
+            'Tecnología Farmacéutica',
+            'Farmacología II',
+            'Bromatología',
+            'Asesoría Farmacéutica',
+        ],
+        5: [
+            'Gestión Farmacéutica',
+            'Farmacia Clínica',
+            'Trabajo de Diploma',
+        ],
+    },
+    'IQU': {
+        1: ['Cálculo I', 'Álgebra Lineal', 'Química General', 'Física I'],
+        2: [
+            'Cálculo II',
+            'Física II',
+            'Química Orgánica',
+            'Química Analítica',
+        ],
+        3: [
+            'Termodinámica Química',
+            'Fenómenos de Transporte',
+            'Operaciones Unitarias I',
+        ],
+        4: [
+            'Operaciones Unitarias II',
+            'Ingeniería de Reactores',
+            'Control de Procesos',
+        ],
+        5: [
+            'Diseño de Plantas',
+            'Gestión Ambiental',
+            'Trabajo de Diploma',
+        ],
+    },
+    'ARQ': {
+        1: [
+            'Dibujo Arquitectónico',
+            'Geometría Descriptiva',
+            'Historia de la Arquitectura I',
+            'Matemática',
+        ],
+        2: [
+            'Diseño Arquitectónico I',
+            'Historia de la Arquitectura II',
+            'Materiales de Construcción',
+            'Física',
+        ],
+        3: [
+            'Diseño Arquitectónico II',
+            'Estructuras I',
+            'Urbanismo I',
+            'Teoría de la Arquitectura',
+        ],
+        4: [
+            'Diseño Arquitectónico III',
+            'Estructuras II',
+            'Urbanismo II',
+            'Patrimonio',
+        ],
+        5: [
+            'Proyecto de Grado',
+            'Gestión de Proyectos',
+            'Práctica Profesional',
+        ],
+    },
+    'ICI': {
+        1: ['Cálculo I', 'Álgebra Lineal', 'Química General', 'Física I'],
+        2: ['Cálculo II', 'Física II', 'Mecánica Racional', 'Topografía'],
+        3: [
+            'Resistencia de Materiales',
+            'Análisis Estructural I',
+            'Materiales de Construcción',
+            'Hidráulica',
+        ],
+        4: [
+            'Análisis Estructural II',
+            'Diseño de Hormigón',
+            'Diseño de Acero',
+            'Geotecnia',
+        ],
+        5: [
+            'Proyecto de Edificios',
+            'Diseño de Estructuras',
+            'Gestión de Obras',
+            'Trabajo de Diploma',
+        ],
+    },
 }
 
 RECURSOS_DEMO = [

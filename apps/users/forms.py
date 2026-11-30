@@ -11,6 +11,7 @@ INPUT_CLASS = (
     "w-full rounded-lg border border-slate-300 px-3 py-2 "
     "focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
 )
+PASSWORD_INPUT_CLASS = INPUT_CLASS + " pr-10"
 
 
 class LoginForm(AuthenticationForm):
@@ -23,7 +24,7 @@ class LoginForm(AuthenticationForm):
     password = forms.CharField(
         label="Contraseña",
         strip=False,
-        widget=forms.PasswordInput(attrs={"class": INPUT_CLASS}),
+        widget=forms.PasswordInput(attrs={"class": PASSWORD_INPUT_CLASS}),
     )
 
     def clean_username(self):
@@ -46,12 +47,12 @@ class RegisterForm(forms.Form):
     password1 = forms.CharField(
         label="Contraseña",
         strip=False,
-        widget=forms.PasswordInput(attrs={"class": INPUT_CLASS}),
+        widget=forms.PasswordInput(attrs={"class": PASSWORD_INPUT_CLASS}),
     )
     password2 = forms.CharField(
         label="Repetir contraseña",
         strip=False,
-        widget=forms.PasswordInput(attrs={"class": INPUT_CLASS}),
+        widget=forms.PasswordInput(attrs={"class": PASSWORD_INPUT_CLASS}),
     )
 
     def clean_email(self):

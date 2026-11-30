@@ -3,17 +3,17 @@
 {% block title %}Mis recursos — AulaCompartida{% endblock %}
 
 {% block content %}
-<section class="max-w-6xl mx-auto px-4 py-8">
+<section class="max-w-6xl mx-auto px-4 md:px-6 py-8">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-    <h1 class="text-2xl font-bold text-gray-900">Mis recursos</h1>
+    <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Mis recursos</h1>
     <a href="{% url 'resources:recurso_create' %}" class="bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-4 py-2">
       Publicar recurso
     </a>
   </div>
 
   {% if recursos %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-      <table class="min-w-full text-sm">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
+      <table class="min-w-[720px] w-full text-sm">
         <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
           <tr>
             <th class="px-4 py-3 font-medium">Título</th>

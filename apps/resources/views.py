@@ -11,6 +11,8 @@ from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import DeleteView, DetailView, ListView, UpdateView
 
+from apps.academic.models import Asignatura, Carrera
+
 from .forms import RecursoForm
 from .models import Archivo, Recurso
 
@@ -53,14 +55,30 @@ class MisRecursosView(LoginRequiredMixin, ListView):
 class RecursoCreateView(LoginRequiredMixin, View):
     template_name = 'resources/recurso_form.html'
 
+    def _context(self, form):
+        asignaturas = (
+            Asignatura.objects
+            .filter(activa=True)
+            .select_related('ano', 'ano__carrera')
+            .order_by('ano__carrera__nombre', 'ano__numero', 'nombre')
+        )
+        return {
+            'form': form,
+            'carreras': Carrera.objects.filter(activa=True).order_by('nombre'),
+            'asignaturas_json': [
+                {'id': a.pk, 'nombre': a.nombre, 'carrera_id': a.ano.carrera_id}
+                for a in asignaturas
+            ],
+        }
+
     def get(self, request):
         form = RecursoForm()
-        return render(request, self.template_name, {'form': form})
+        return render(request, self.template_name, self._context(form))
 
     def post(self, request):
         form = RecursoForm(request.POST, request.FILES)
         if not form.is_valid():
-            return render(request, self.template_name, {'form': form})
+            return render(request, self.template_name, self._context(form))
 
         uploaded_file = form.cleaned_data['archivo']
         hash_sha256 = calcular_hash_sha256(uploaded_file)
@@ -86,7 +104,7 @@ class RecursoCreateView(LoginRequiredMixin, View):
                 )
         except IntegrityError:
             form.add_error('archivo', 'Archivo duplicado en este recurso.')
-            return render(request, self.template_name, {'form': form})
+            return render(request, self.template_name, self._context(form))
 
         messages.success(request, 'Recurso enviado para revisión.')
         if duplicado_global:

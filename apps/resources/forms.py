@@ -2,7 +2,7 @@ import os
 
 from django import forms
 
-from apps.academic.models import Asignatura
+from apps.academic.models import Asignatura, Carrera
 
 from .models import Recurso
 
@@ -17,6 +17,11 @@ INPUT_CLASS = (
 
 class RecursoForm(forms.ModelForm):
     archivo = forms.FileField(label='Archivo', required=True)
+    carrera = forms.CharField(
+        label='Carrera',
+        required=False,
+        widget=forms.Select(attrs={'class': INPUT_CLASS}),
+    )
 
     class Meta:
         model = Recurso
@@ -37,6 +42,13 @@ class RecursoForm(forms.ModelForm):
         self.fields['asignatura'].queryset = Asignatura.objects.filter(activa=True).select_related(
             'ano', 'ano__carrera'
         ).order_by('ano__carrera__nombre', 'ano__numero', 'nombre')
+        self.fields['carrera'].widget.choices = [('', 'Selecciona una carrera')] + [
+            (str(c.pk), c.nombre)
+            for c in Carrera.objects.filter(activa=True).order_by('nombre')
+        ]
+        self.order_fields(
+            ['titulo', 'descripcion', 'tipo', 'carrera', 'asignatura', 'archivo']
+        )
         self.fields['archivo'].widget.attrs.update({'class': INPUT_CLASS})
 
     def clean_titulo(self):
