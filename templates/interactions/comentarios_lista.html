@@ -9,7 +9,7 @@
         <article class="rounded-lg border border-gray-200 p-4">
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span class="font-medium text-gray-900 break-words">
-              {{ comentario.usuario.get_full_name|default:comentario.usuario.email }}
+              {{ comentario.usuario.nombre_visible }}
             </span>
             <div class="flex items-center gap-3">
               <time class="text-sm text-gray-500" datetime="{{ comentario.fecha|date:'c' }}">

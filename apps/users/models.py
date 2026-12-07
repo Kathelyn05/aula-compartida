@@ -30,3 +30,7 @@ class User(AbstractUser):
     @property
     def es_administrador(self):
         return self.rol == self.Rol.ADMINISTRADOR
+
+    @property
+    def nombre_visible(self):
+        return self.get_full_name().strip() or self.username

@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, F
+from django.db.models import Avg, F, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -23,6 +23,16 @@ def calcular_hash_sha256(uploaded_file):
         sha.update(chunk)
     uploaded_file.seek(0)
     return sha.hexdigest()
+
+
+def recursos_visibles_para(user):
+    if user.is_authenticated and user.es_moderador:
+        return Recurso.objects.all()
+    if user.is_authenticated:
+        return Recurso.objects.filter(
+            Q(estado=Recurso.Estado.APROBADO) | Q(autor=user)
+        )
+    return Recurso.objects.filter(estado=Recurso.Estado.APROBADO)
 
 
 class RecursoEditForm(RecursoForm):
@@ -124,12 +134,22 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
         recurso = super().get_object(queryset)
         if recurso.autor_id != self.request.user.pk:
             raise PermissionDenied
+        self.estado_anterior = recurso.estado
+        self.titulo_anterior = recurso.titulo
+        self.descripcion_anterior = recurso.descripcion
+        self.asignatura_anterior_id = recurso.asignatura_id
         return recurso
 
     def form_valid(self, form):
         archivo = form.cleaned_data.get('archivo')
+        estado_anterior = self.estado_anterior
+        titulo_anterior = self.titulo_anterior
+        descripcion_anterior = self.descripcion_anterior
+        asignatura_anterior_id = self.asignatura_anterior_id
+
         comentarios_eliminados = 0
         valoraciones_eliminadas = 0
+        archivo_cambiado = False
         with transaction.atomic():
             recurso = form.save()
             if archivo:
@@ -153,11 +173,34 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
                 if archivo_cambiado:
                     comentarios_eliminados, _ = recurso.comentarios.all().delete()
                     valoraciones_eliminadas, _ = recurso.valoraciones.all().delete()
+
+            campos_relevantes_cambiados = (
+                titulo_anterior != recurso.titulo
+                or descripcion_anterior != recurso.descripcion
+                or asignatura_anterior_id != recurso.asignatura_id
+            )
+            debe_revisarse = (
+                estado_anterior in (Recurso.Estado.RECHAZADO, Recurso.Estado.RETIRADO)
+                or (
+                    estado_anterior == Recurso.Estado.APROBADO
+                    and (campos_relevantes_cambiados or archivo_cambiado)
+                )
+            )
+            if debe_revisarse:
+                recurso.estado = Recurso.Estado.PENDIENTE
+                recurso.motivo_moderacion = ''
+                recurso.save()
+
         if comentarios_eliminados or valoraciones_eliminadas:
             messages.warning(
                 self.request,
                 f'Se cambió el archivo: se eliminaron {comentarios_eliminados} comentario(s) '
                 f'y {valoraciones_eliminadas} valoración(es) anteriores.',
+            )
+        if debe_revisarse:
+            messages.info(
+                self.request,
+                'El recurso se ha enviado de nuevo a revisión.',
             )
         messages.success(self.request, 'Recurso actualizado correctamente')
         return redirect('resources:recurso_detalle', pk=recurso.pk)
@@ -186,7 +229,7 @@ class RecursoDetailView(DetailView):
 
     def get_queryset(self):
         return (
-            Recurso.objects
+            recursos_visibles_para(self.request.user)
             .select_related('asignatura', 'asignatura__ano', 'asignatura__ano__carrera', 'autor')
             .prefetch_related('archivos')
             .annotate(promedio=Avg('valoraciones__puntuacion'))
@@ -194,21 +237,15 @@ class RecursoDetailView(DetailView):
 
     def get(self, request, *args, **kwargs):
         try:
-            self.object = self.get_object()
-        except Exception:
+            return super().get(request, *args, **kwargs)
+        except Http404:
             return render(request, 'resources/recurso_no_encontrado.html', status=404)
-        context = self.get_context_data(object=self.object)
-        context['no_disponible'] = self.object.estado in (
-            Recurso.Estado.RETIRADO,
-            Recurso.Estado.RECHAZADO,
-        )
-        return self.render_to_response(context)
 
 
 class ArchivoDownloadView(View):
     def get(self, request, pk):
         archivo = get_object_or_404(Archivo.objects.select_related('recurso'), pk=pk)
-        if archivo.recurso.estado in (Recurso.Estado.RETIRADO, Recurso.Estado.RECHAZADO):
+        if not recursos_visibles_para(request.user).filter(pk=archivo.recurso_id).exists():
             raise Http404
 
         try:

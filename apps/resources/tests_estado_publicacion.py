@@ -87,7 +87,7 @@ class EstadoPublicacionTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(recurso.estado, Recurso.Estado.PENDIENTE)
 
-    def test_editar_recurso_aprobado_existente_no_cambia_su_estado(self):
+    def test_editar_recurso_aprobado_existente_vuelve_a_pendiente(self):
         recurso = Recurso.objects.create(
             titulo='Recurso aprobado existente',
             tipo=Recurso.Tipo.APUNTE,
@@ -109,4 +109,29 @@ class EstadoPublicacionTests(TestCase):
 
         recurso.refresh_from_db()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(recurso.estado, Recurso.Estado.APROBADO)
+        self.assertEqual(recurso.estado, Recurso.Estado.PENDIENTE)
+
+    def test_editar_recurso_rechazado_vuelve_a_pendiente_y_limpia_motivo(self):
+        recurso = Recurso.objects.create(
+            titulo='Recurso rechazado existente',
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=self.usuario,
+            estado=Recurso.Estado.RECHAZADO,
+            motivo_moderacion='No cumple las normas.',
+        )
+
+        response = self.client.post(
+            reverse('resources:recurso_editar', args=[recurso.pk]),
+            {
+                'titulo': 'Recurso rechazado existente',
+                'descripcion': 'Descripción corregida',
+                'tipo': Recurso.Tipo.APUNTE,
+                'asignatura': self.asignatura.pk,
+            },
+        )
+
+        recurso.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(recurso.estado, Recurso.Estado.PENDIENTE)
+        self.assertEqual(recurso.motivo_moderacion, '')

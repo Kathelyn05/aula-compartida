@@ -2,7 +2,7 @@ import re
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
 
 User = get_user_model()
@@ -31,6 +31,33 @@ class LoginForm(AuthenticationForm):
         return self.cleaned_data["username"].strip().lower()
 
 
+class ProfileForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name']
+        labels = {
+            'first_name': 'Nombre',
+            'last_name': 'Apellidos',
+        }
+        widgets = {
+            'first_name': forms.TextInput(attrs={'class': INPUT_CLASS}),
+            'last_name': forms.TextInput(attrs={'class': INPUT_CLASS}),
+        }
+
+
+class StyledPasswordChangeForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        labels = {
+            'old_password': 'Contraseña actual',
+            'new_password1': 'Nueva contraseña',
+            'new_password2': 'Confirmar nueva contraseña',
+        }
+        for name, field in self.fields.items():
+            field.label = labels.get(name, field.label)
+            field.widget.attrs.update({'class': INPUT_CLASS})
+
+
 class RegisterForm(forms.Form):
     email = forms.EmailField(
         label="Correo electrónico",
@@ -40,6 +67,18 @@ class RegisterForm(forms.Form):
     )
     username = forms.CharField(
         label="Nombre de usuario (opcional)",
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": INPUT_CLASS}),
+    )
+    first_name = forms.CharField(
+        label="Nombre",
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": INPUT_CLASS}),
+    )
+    last_name = forms.CharField(
+        label="Apellidos",
         required=False,
         max_length=150,
         widget=forms.TextInput(attrs={"class": INPUT_CLASS}),
@@ -98,4 +137,6 @@ class RegisterForm(forms.Form):
             username=username,
             email=email,
             password=self.cleaned_data["password1"],
+            first_name=self.cleaned_data.get("first_name", "").strip(),
+            last_name=self.cleaned_data.get("last_name", "").strip(),
         )

@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'apps.academic',
     'apps.resources',
     'apps.interactions',
+    'apps.moderation',
     'apps.core',
 ]
 

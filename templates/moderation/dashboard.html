@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+
+{% block title %}Panel de moderación — AulaCompartida{% endblock %}
+
+{% block content %}
+<section class="max-w-6xl mx-auto px-4 md:px-6 py-8">
+  <div class="mb-6">
+    <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Panel de moderación</h1>
+    <p class="text-gray-600 mt-1">Revisa recursos pendientes y reportes de la comunidad.</p>
+  </div>
+
+  {% if not recursos_pendientes and not reportes_abiertos and not comentarios_reportados %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-10 text-center">
+      <p class="text-gray-700">No hay nada pendiente de moderación. 🎉</p>
+    </div>
+  {% endif %}
+
+  <section class="mb-10">
+    <h2 class="text-xl font-semibold text-gray-900 mb-4">
+      Recursos pendientes
+      {% if recursos_pendientes %}
+        <span class="ml-1 inline-block rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-700">
+          {{ recursos_pendientes|length }}
+        </span>
+      {% endif %}
+    </h2>
+
+    {% if recursos_pendientes %}
+      <div class="space-y-4">
+        {% for recurso in recursos_pendientes %}
+          <article class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h3 class="font-semibold text-gray-900 break-words">
+                  <a href="{% url 'resources:recurso_detalle' recurso.pk %}" class="hover:text-blue-700">
+                    {{ recurso.titulo }}
+                  </a>
+                </h3>
+                <p class="text-sm text-gray-600 mt-1">
+                  {{ recurso.asignatura.nombre }} · {{ recurso.asignatura.ano.carrera.nombre }} · {{ recurso.asignatura.ano.numero }}º año
+                </p>
+                <p class="text-sm text-gray-500 mt-1">
+                  Autor: {{ recurso.autor.nombre_visible }} · {{ recurso.fecha_creacion|date:"d/m/Y H:i" }}
+                </p>
+              </div>
+              <span class="inline-block text-xs font-medium px-2 py-1 rounded-full bg-yellow-100 text-yellow-700">
+                Pendiente
+              </span>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-start gap-2">
+              <form method="post" action="{% url 'moderation:aprobar' recurso.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">
+                  Aprobar
+                </button>
+              </form>
+
+              <details class="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                <summary class="cursor-pointer text-sm font-medium text-red-700">Rechazar</summary>
+                <form method="post" action="{% url 'moderation:rechazar' recurso.pk %}" class="mt-2 space-y-2">
+                  {% csrf_token %}
+                  <textarea name="motivo" rows="2" required
+                            placeholder="Motivo del rechazo"
+                            class="w-full min-w-[240px] rounded-lg border border-red-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"></textarea>
+                  <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+                    Confirmar rechazo
+                  </button>
+                </form>
+              </details>
+
+              <details class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                <summary class="cursor-pointer text-sm font-medium text-amber-700">Retirar</summary>
+                <form method="post" action="{% url 'moderation:retirar' recurso.pk %}" class="mt-2 space-y-2">
+                  {% csrf_token %}
+                  <textarea name="motivo" rows="2" required
+                            placeholder="Motivo de la retirada"
+                            class="w-full min-w-[240px] rounded-lg border border-amber-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"></textarea>
+                  <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700">
+                    Confirmar retirada
+                  </button>
+                </form>
+              </details>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-sm text-gray-500">
+        No hay recursos pendientes de revisión.
+      </p>
+    {% endif %}
+  </section>
+
+  <section class="mb-10">
+    <h2 class="text-xl font-semibold text-gray-900 mb-4">
+      Reportes abiertos
+      {% if reportes_abiertos %}
+        <span class="ml-1 inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+          {{ reportes_abiertos|length }}
+        </span>
+      {% endif %}
+    </h2>
+
+    {% if reportes_abiertos %}
+      {% regroup reportes_abiertos by recurso as reportes_por_recurso %}
+      <div class="space-y-4">
+        {% for grupo in reportes_por_recurso %}
+          <article class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-5">
+            <h3 class="font-semibold text-gray-900 break-words">
+              <a href="{% url 'resources:recurso_detalle' grupo.grouper.pk %}" class="hover:text-blue-700">
+                {{ grupo.grouper.titulo }}
+              </a>
+            </h3>
+            <p class="text-sm text-gray-500 mb-3">
+              Autor: {{ grupo.grouper.autor.nombre_visible }}
+            </p>
+
+            <ul class="space-y-3">
+              {% for reporte in grupo.list %}
+                <li class="rounded-lg border border-gray-200 p-3">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-sm font-medium text-gray-900">
+                        {{ reporte.get_motivo_display }}
+                      </p>
+                      <p class="text-sm text-gray-600">
+                        Reportado por {{ reporte.usuario.nombre_visible }} · {{ reporte.fecha|date:"d/m/Y H:i" }}
+                      </p>
+                      {% if reporte.descripcion %}
+                        <p class="mt-1 text-sm text-gray-700 break-words">{{ reporte.descripcion }}</p>
+                      {% endif %}
+                    </div>
+                    <form method="post" action="{% url 'moderation:resolver_reporte' reporte.pk %}">
+                      {% csrf_token %}
+                      <button type="submit" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        Marcar como resuelto
+                      </button>
+                    </form>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-sm text-gray-500">
+        No hay reportes abiertos.
+      </p>
+    {% endif %}
+  </section>
+
+  {% if comentarios_reportados %}
+    <section>
+      <h2 class="text-xl font-semibold text-gray-900 mb-4">Comentarios reportados</h2>
+      <div class="space-y-4">
+        {% for comentario in comentarios_reportados %}
+          <article class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-5">
+            <p class="text-sm text-gray-500 mb-2">
+              {{ comentario.usuario.nombre_visible }} · {{ comentario.recurso.titulo }} · {{ comentario.fecha|date:"d/m/Y H:i" }}
+            </p>
+            <p class="text-gray-800 break-words">{{ comentario.texto }}</p>
+            <form method="post" action="{% url 'moderation:ocultar_comentario' comentario.pk %}" class="mt-3">
+              {% csrf_token %}
+              <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+                Ocultar comentario
+              </button>
+            </form>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

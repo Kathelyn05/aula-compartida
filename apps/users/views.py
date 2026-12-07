@@ -1,9 +1,9 @@
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
-from django.views.generic import FormView, TemplateView
+from django.views.generic import FormView, TemplateView, UpdateView
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -12,7 +12,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .forms import RegisterForm
+from .forms import ProfileForm, RegisterForm
 from .serializers import (
     ChangePasswordSerializer,
     EmailTokenObtainPairSerializer,
@@ -20,9 +20,25 @@ from .serializers import (
     UserSerializer,
 )
 
+User = get_user_model()
+
 
 class DashboardView(LoginRequiredMixin, TemplateView):
     template_name = "dashboard.html"
+
+
+class ProfileUpdateView(LoginRequiredMixin, UpdateView):
+    model = User
+    form_class = ProfileForm
+    template_name = 'registration/profile_form.html'
+    success_url = reverse_lazy('perfil')
+
+    def get_object(self, queryset=None):
+        return self.request.user
+
+    def form_valid(self, form):
+        messages.success(self.request, 'Perfil actualizado correctamente.')
+        return super().form_valid(form)
 
 
 class RegisterView(FormView):
@@ -43,7 +59,7 @@ class RegisterView(FormView):
             backend="django.contrib.auth.backends.ModelBackend",
         )
         messages.success(
-            self.request, f"¡Bienvenido a AulaCompartida, {user.username}!"
+            self.request, f"¡Bienvenido a AulaCompartida, {user.nombre_visible}!"
         )
         return super().form_valid(form)
 

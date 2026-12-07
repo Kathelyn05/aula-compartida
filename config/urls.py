@@ -11,6 +11,7 @@ urlpatterns = [
     path('academic/', include('apps.academic.urls')),
     path('recursos/', include('apps.resources.urls')),
     path('interacciones/', include('apps.interactions.urls')),
+    path('moderacion/', include('apps.moderation.urls')),
 ]
 
 if settings.DEBUG:

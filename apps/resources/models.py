@@ -22,6 +22,12 @@ class Recurso(models.Model):
     asignatura = models.ForeignKey('academic.Asignatura', on_delete=models.PROTECT, related_name='recursos')
     autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='recursos')
     estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.APROBADO)
+    motivo_moderacion = models.TextField(
+        blank=True,
+        default='',
+        verbose_name='Motivo de moderación',
+        help_text='Rellenado por el moderador al rechazar o retirar.',
+    )
     url_externa = models.URLField(blank=True, help_text='Solo para videoclases')
     contador_descargas = models.PositiveIntegerField(default=0)
     fecha_creacion = models.DateTimeField(auto_now_add=True)

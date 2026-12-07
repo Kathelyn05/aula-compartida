@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar perfil — AulaCompartida{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-md px-4 py-8">
+  <div class="rounded-xl bg-white p-6 sm:p-8 shadow">
+    <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Editar perfil</h1>
+    <p class="mt-1 text-sm text-slate-500">Actualiza el nombre que verán los demás usuarios.</p>
+
+    {% if form.non_field_errors %}
+      <div class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        {{ form.non_field_errors|join:" " }}
+      </div>
+    {% endif %}
+
+    <form method="post" class="mt-5 space-y-4" novalidate>
+      {% csrf_token %}
+
+      <div>
+        <label for="{{ form.first_name.id_for_label }}" class="mb-1 block text-sm font-medium">{{ form.first_name.label }}</label>
+        {{ form.first_name }}
+        {% for error in form.first_name.errors %}
+          <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+        {% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.last_name.id_for_label }}" class="mb-1 block text-sm font-medium">{{ form.last_name.label }}</label>
+        {{ form.last_name }}
+        {% for error in form.last_name.errors %}
+          <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+        {% endfor %}
+      </div>
+
+      <button type="submit" class="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700">
+        Guardar cambios
+      </button>
+    </form>
+
+    <p class="mt-4 text-center text-sm">
+      <a href="{% url 'perfil' %}" class="text-slate-500 hover:text-blue-600 hover:underline">← Volver a mi perfil</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

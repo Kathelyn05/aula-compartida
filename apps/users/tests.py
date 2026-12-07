@@ -1,9 +1,93 @@
 from django.contrib.auth import get_user_model
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 User = get_user_model()
+
+
+class RegistroWebTests(TestCase):
+    def test_registro_guarda_nombre_y_apellidos(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "email": "ana.perez@example.com",
+                "username": "anaperez",
+                "first_name": "Ana",
+                "last_name": "Pérez",
+                "password1": "ClaveSegura123",
+                "password2": "ClaveSegura123",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        usuario = User.objects.get(email="ana.perez@example.com")
+        self.assertEqual(usuario.first_name, "Ana")
+        self.assertEqual(usuario.last_name, "Pérez")
+        self.assertEqual(usuario.nombre_visible, "Ana Pérez")
+
+    def test_registro_sin_nombre_usa_username(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "email": "sin.nombre@example.com",
+                "password1": "ClaveSegura123",
+                "password2": "ClaveSegura123",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        usuario = User.objects.get(email="sin.nombre@example.com")
+        self.assertEqual(usuario.first_name, "")
+        self.assertEqual(usuario.nombre_visible, usuario.username)
+
+
+class PerfilWebTests(TestCase):
+    def setUp(self):
+        self.usuario = User.objects.create_user(
+            email="perfil@example.com",
+            username="perfil",
+            password="ClaveSegura123",
+            first_name="Nombre",
+            last_name="Anterior",
+        )
+        self.client.force_login(self.usuario)
+
+    def test_editar_perfil_actualiza_nombre_y_apellidos(self):
+        response = self.client.post(
+            reverse("profile_update"),
+            {"first_name": "Nuevo", "last_name": "Apellido"},
+        )
+
+        self.assertRedirects(response, reverse("perfil"))
+        self.usuario.refresh_from_db()
+        self.assertEqual(self.usuario.first_name, "Nuevo")
+        self.assertEqual(self.usuario.last_name, "Apellido")
+        self.assertEqual(self.usuario.nombre_visible, "Nuevo Apellido")
+
+    def test_editar_perfil_requiere_login(self):
+        self.client.logout()
+
+        response = self.client.get(reverse("profile_update"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+
+    def test_cambiar_password_con_password_actual(self):
+        response = self.client.post(
+            reverse("password_change"),
+            {
+                "old_password": "ClaveSegura123",
+                "new_password1": "NuevaClave456",
+                "new_password2": "NuevaClave456",
+            },
+        )
+
+        self.assertRedirects(response, reverse("password_change_done"))
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password("NuevaClave456"))
+        self.assertFalse(self.usuario.check_password("ClaveSegura123"))
 
 
 class AuthAPITests(APITestCase):
