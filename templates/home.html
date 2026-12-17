@@ -10,7 +10,8 @@
     <p class="text-base sm:text-lg text-gray-600 mb-8">El conocimiento crece cuando se comparte.</p>
 
     <form action="{% url 'core:search' %}" method="get" class="max-w-2xl mx-auto flex flex-col sm:flex-row gap-2">
-      <input type="text" name="q" placeholder="Buscar apuntes, libros, exámenes…"
+      <label for="home-q" class="sr-only">Buscar recursos</label>
+      <input type="text" name="q" id="home-q" placeholder="Buscar apuntes, libros, exámenes…"
              class="w-full flex-1 rounded-lg border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
       <button type="submit"
               class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-6 py-3">
@@ -27,6 +28,9 @@
           </a>
         {% endfor %}
       </div>
+      <a href="{% url 'academic:carrera_list' %}" class="mt-4 inline-block text-sm font-medium text-blue-600 hover:text-blue-800">
+        Ver todas las carreras →
+      </a>
     {% endif %}
   </div>
 </section>

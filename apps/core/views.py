@@ -1,6 +1,6 @@
 import unicodedata
 
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg
 from django.views.generic import ListView, TemplateView
 
 from apps.academic.models import AnoAcademico, Asignatura, Carrera
@@ -31,14 +31,11 @@ class HomeView(TemplateView):
             .order_by('-fecha_creacion')[:6]
         )
 
-        ctx['carreras'] = Carrera.objects.filter(activa=True).select_related('universidad')
-
-        ctx['asignaturas_destacadas'] = (
-            Asignatura.objects
+        ctx['carreras'] = (
+            Carrera.objects
             .filter(activa=True)
-            .select_related('ano', 'ano__carrera')
-            .annotate(num_recursos=Count('recursos'))
-            .order_by('-num_recursos')[:6]
+            .select_related('universidad')
+            .order_by('nombre')[:8]
         )
 
         return ctx

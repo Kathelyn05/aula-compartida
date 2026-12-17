@@ -7,9 +7,11 @@
   <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-6">Buscar recursos</h1>
 
   <form method="get" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 mb-8 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-    <input type="text" name="q" value="{{ filtros.q }}" placeholder="Palabra clave…"
+    <label for="id_q" class="sr-only">Buscar por palabra clave</label>
+    <input type="text" name="q" id="id_q" value="{{ filtros.q }}" placeholder="Palabra clave…"
            class="w-full sm:col-span-2 md:col-span-2 rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
 
+    <label for="filtro-carrera" class="sr-only">Filtrar por carrera</label>
     <select name="carrera" id="filtro-carrera" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       <option value="">Carrera</option>
       {% for c in carreras %}
@@ -17,6 +19,7 @@
       {% endfor %}
     </select>
 
+    <label for="filtro-ano" class="sr-only">Filtrar por año</label>
     <select name="ano" id="filtro-ano" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       <option value="">Año</option>
       {% for a in anos %}
@@ -26,6 +29,7 @@
       {% endfor %}
     </select>
 
+    <label for="filtro-asignatura" class="sr-only">Filtrar por asignatura</label>
     <select name="asignatura" id="filtro-asignatura" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       <option value="">Asignatura</option>
       {% for a in asignaturas %}
@@ -35,7 +39,8 @@
       {% endfor %}
     </select>
 
-    <select name="tipo" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+    <label for="filtro-tipo" class="sr-only">Filtrar por tipo de recurso</label>
+    <select name="tipo" id="filtro-tipo" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       <option value="">Tipo</option>
       {% for value, label in tipos %}
         <option value="{{ value }}" {% if filtros.tipo == value %}selected{% endif %}>{{ label }}</option>
@@ -43,7 +48,8 @@
     </select>
 
     <div class="sm:col-span-2 md:col-span-6 flex flex-wrap gap-3 items-center justify-between">
-      <select name="orden" class="w-full sm:w-auto rounded-lg border border-gray-300 px-3 py-2 text-sm">
+      <label for="filtro-orden" class="sr-only">Ordenar resultados</label>
+      <select name="orden" id="filtro-orden" class="w-full sm:w-auto rounded-lg border border-gray-300 px-3 py-2 text-sm">
         <option value="recientes" {% if filtros.orden == 'recientes' %}selected{% endif %}>Más recientes</option>
         <option value="antiguos" {% if filtros.orden == 'antiguos' %}selected{% endif %}>Más antiguos</option>
         <option value="valorados" {% if filtros.orden == 'valorados' %}selected{% endif %}>Mejor valorados</option>

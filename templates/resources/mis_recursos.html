@@ -12,7 +12,7 @@
   </div>
 
   {% if recursos %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
+    <div class="hidden bg-white rounded-xl shadow-sm border border-gray-100 md:block">
       <table class="min-w-[720px] w-full text-sm">
         <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
           <tr>
@@ -60,6 +60,51 @@
           {% endfor %}
         </tbody>
       </table>
+    </div>
+
+    <div class="space-y-4 md:hidden">
+      {% for recurso in recursos %}
+        <article class="flex flex-col gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+          <div class="flex items-start justify-between gap-2">
+            <h2 class="font-semibold text-gray-900 break-words">{{ recurso.titulo }}</h2>
+            {% if recurso.estado == 'aprobado' %}
+              <span class="inline-block shrink-0 text-xs font-medium px-2 py-1 rounded-full bg-green-100 text-green-700">Aprobado</span>
+            {% elif recurso.estado == 'pendiente' %}
+              <span class="inline-block shrink-0 text-xs font-medium px-2 py-1 rounded-full bg-yellow-100 text-yellow-700">Pendiente</span>
+            {% elif recurso.estado == 'rechazado' %}
+              <span class="inline-block shrink-0 text-xs font-medium px-2 py-1 rounded-full bg-red-100 text-red-700">Rechazado</span>
+            {% else %}
+              <span class="inline-block shrink-0 text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-700">{{ recurso.get_estado_display }}</span>
+            {% endif %}
+          </div>
+
+          <div class="text-sm text-gray-600">
+            <p class="break-words">{{ recurso.asignatura.nombre }}</p>
+            <p class="text-xs text-gray-500 break-words">
+              {{ recurso.asignatura.ano.carrera.nombre }} · {{ recurso.asignatura.ano.numero }}º año
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+            <span>Fecha: {{ recurso.fecha_creacion|date:"d/m/Y" }}</span>
+            <span>Descargas: {{ recurso.contador_descargas }}</span>
+          </div>
+
+          {% if recurso.estado == 'rechazado' or recurso.estado == 'retirado' %}
+            {% if recurso.motivo_moderacion %}
+              <p class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 break-words">
+                <span class="font-medium">Motivo:</span> {{ recurso.motivo_moderacion }}
+              </p>
+            {% endif %}
+          {% endif %}
+
+          <div class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+            <a href="{% url 'resources:recurso_detalle' recurso.pk %}" class="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50">Ver</a>
+            <a href="{% url 'resources:recurso_editar' recurso.pk %}" class="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50">Editar</a>
+            <a href="{% url 'resources:recurso_borrar' recurso.pk %}" class="btn btn-danger bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg px-3 py-1.5">Borrar</a>
+          </div>
+        </article>
+      {% endfor %}
     </div>
   {% else %}
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-10 text-center">
