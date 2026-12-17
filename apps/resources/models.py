@@ -53,13 +53,18 @@ class Archivo(models.Model):
     tipo_mime = models.CharField(max_length=100, blank=True)
     tamano_bytes = models.BigIntegerField(default=0)
     hash_sha256 = models.CharField(max_length=64, db_index=True)
+    es_vigente = models.BooleanField(default=True, verbose_name='Versión vigente')
     fecha_subida = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = 'Archivo'
         verbose_name_plural = 'Archivos'
         constraints = [
-            models.UniqueConstraint(fields=['recurso', 'hash_sha256'], name='archivo_unico_por_recurso'),
+            models.UniqueConstraint(
+                fields=['recurso'],
+                condition=models.Q(es_vigente=True),
+                name='un_archivo_vigente_por_recurso',
+            ),
         ]
 
     def __str__(self):

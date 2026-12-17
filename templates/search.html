@@ -6,9 +6,9 @@
 <section class="max-w-6xl mx-auto px-4 md:px-6 py-8">
   <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-6">Buscar recursos</h1>
 
-  <form method="get" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 mb-8 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+  <form method="get" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 mb-8 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
     <input type="text" name="q" value="{{ filtros.q }}" placeholder="Palabra clave…"
-           class="w-full sm:col-span-2 rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+           class="w-full sm:col-span-2 md:col-span-2 rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
 
     <select name="carrera" id="filtro-carrera" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       <option value="">Carrera</option>
@@ -17,10 +17,19 @@
       {% endfor %}
     </select>
 
+    <select name="ano" id="filtro-ano" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <option value="">Año</option>
+      {% for a in anos %}
+        <option value="{{ a.id }}" data-carrera="{{ a.carrera_id }}" {% if filtros.ano == a.id|stringformat:'s' %}selected{% endif %}>
+          {{ a.numero }}º año{% if a.nombre %} · {{ a.nombre }}{% endif %}
+        </option>
+      {% endfor %}
+    </select>
+
     <select name="asignatura" id="filtro-asignatura" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       <option value="">Asignatura</option>
       {% for a in asignaturas %}
-        <option value="{{ a.id }}" data-carrera="{{ a.ano.carrera_id }}" {% if filtros.asignatura == a.id|stringformat:'s' %}selected{% endif %}>
+        <option value="{{ a.id }}" data-carrera="{{ a.ano.carrera_id }}" data-ano="{{ a.ano_id }}" {% if filtros.asignatura == a.id|stringformat:'s' %}selected{% endif %}>
           {{ a.nombre }} ({{ a.ano.carrera.nombre }})
         </option>
       {% endfor %}
@@ -33,7 +42,7 @@
       {% endfor %}
     </select>
 
-    <div class="sm:col-span-2 md:col-span-5 flex flex-wrap gap-3 items-center justify-between">
+    <div class="sm:col-span-2 md:col-span-6 flex flex-wrap gap-3 items-center justify-between">
       <select name="orden" class="w-full sm:w-auto rounded-lg border border-gray-300 px-3 py-2 text-sm">
         <option value="recientes" {% if filtros.orden == 'recientes' %}selected{% endif %}>Más recientes</option>
         <option value="antiguos" {% if filtros.orden == 'antiguos' %}selected{% endif %}>Más antiguos</option>
@@ -63,14 +72,14 @@
     {% if is_paginated %}
       <nav class="flex flex-wrap justify-center gap-2 mt-10">
         {% if page_obj.has_previous %}
-          <a href="?{% for k, v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}"
+          <a href="{% querystring page=page_obj.previous_page_number %}"
              class="px-3 py-2 rounded-lg border border-gray-300 text-sm hover:bg-gray-50">← Anterior</a>
         {% endif %}
         <span class="px-3 py-2 text-sm text-gray-700">
           Página {{ page_obj.number }} de {{ paginator.num_pages }}
         </span>
         {% if page_obj.has_next %}
-          <a href="?{% for k, v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}"
+          <a href="{% querystring page=page_obj.next_page_number %}"
              class="px-3 py-2 rounded-lg border border-gray-300 text-sm hover:bg-gray-50">Siguiente →</a>
         {% endif %}
       </nav>
@@ -87,16 +96,39 @@
 
 <script>
   const carreraSelect = document.getElementById('filtro-carrera');
+  const anoSelect = document.getElementById('filtro-ano');
   const asignaturaSelect = document.getElementById('filtro-asignatura');
+  const anos = Array.from(anoSelect.querySelectorAll('option[data-carrera]'));
   const asignaturas = Array.from(asignaturaSelect.querySelectorAll('option[data-carrera]'));
+
+  function filtrarAnos() {
+    const carreraId = carreraSelect.value;
+    const seleccionActual = anoSelect.value;
+    let sigueVisible = false;
+
+    anos.forEach((option) => {
+      const visible = !carreraId || option.dataset.carrera === carreraId;
+      option.hidden = !visible;
+      option.disabled = !visible;
+      if (visible && option.value === seleccionActual) {
+        sigueVisible = true;
+      }
+    });
+
+    if (seleccionActual && !sigueVisible) {
+      anoSelect.value = '';
+    }
+  }
 
   function filtrarAsignaturas() {
     const carreraId = carreraSelect.value;
+    const anoId = anoSelect.value;
     const seleccionActual = asignaturaSelect.value;
     let sigueVisible = false;
 
     asignaturas.forEach((option) => {
-      const visible = !carreraId || option.dataset.carrera === carreraId;
+      const visible = (!carreraId || option.dataset.carrera === carreraId)
+        && (!anoId || option.dataset.ano === anoId);
       option.hidden = !visible;
       option.disabled = !visible;
       if (visible && option.value === seleccionActual) {
@@ -109,7 +141,12 @@
     }
   }
 
-  carreraSelect.addEventListener('change', filtrarAsignaturas);
+  carreraSelect.addEventListener('change', () => {
+    filtrarAnos();
+    filtrarAsignaturas();
+  });
+  anoSelect.addEventListener('change', filtrarAsignaturas);
+  filtrarAnos();
   filtrarAsignaturas();
 </script>
 {% endblock %}

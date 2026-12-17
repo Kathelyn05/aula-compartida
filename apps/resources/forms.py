@@ -1,10 +1,11 @@
+import hashlib
 import os
 
 from django import forms
 
 from apps.academic.models import Asignatura, Carrera
 
-from .models import Recurso
+from .models import Archivo, Recurso
 
 ALLOWED_EXTENSIONS = {'.pdf', '.doc', '.docx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png'}
 MAX_FILE_SIZE = 20 * 1024 * 1024
@@ -15,6 +16,14 @@ INPUT_CLASS = (
 )
 
 
+def calcular_hash_sha256(uploaded_file):
+    sha = hashlib.sha256()
+    for chunk in uploaded_file.chunks():
+        sha.update(chunk)
+    uploaded_file.seek(0)
+    return sha.hexdigest()
+
+
 class RecursoForm(forms.ModelForm):
     archivo = forms.FileField(label='Archivo', required=True)
     carrera = forms.CharField(
@@ -22,19 +31,31 @@ class RecursoForm(forms.ModelForm):
         required=False,
         widget=forms.Select(attrs={'class': INPUT_CLASS}),
     )
+    confirmar_duplicado = forms.BooleanField(
+        label='Confirmo que quiero publicar un archivo duplicado',
+        required=False,
+    )
 
     class Meta:
         model = Recurso
-        fields = ['titulo', 'descripcion', 'tipo', 'asignatura']
+        fields = ['titulo', 'descripcion', 'tipo', 'asignatura', 'url_externa']
         widgets = {
             'titulo': forms.TextInput(attrs={'class': INPUT_CLASS}),
             'descripcion': forms.Textarea(attrs={'class': INPUT_CLASS, 'rows': 4}),
             'tipo': forms.Select(attrs={'class': INPUT_CLASS}),
             'asignatura': forms.Select(attrs={'class': INPUT_CLASS}),
+            'url_externa': forms.URLInput(
+                attrs={
+                    'class': INPUT_CLASS,
+                    'placeholder': 'https://www.youtube.com/watch?v=...',
+                }
+            ),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.hash_calculado = None
+        self.duplicado_confirmado = False
         self.fields['titulo'].required = True
         self.fields['tipo'].required = True
         self.fields['asignatura'].required = True
@@ -46,10 +67,58 @@ class RecursoForm(forms.ModelForm):
             (str(c.pk), c.nombre)
             for c in Carrera.objects.filter(activa=True).order_by('nombre')
         ]
+
+        asignaturas = list(self.fields['asignatura'].queryset)
+        opciones_agrupadas = []
+        carrera_actual = None
+        for asignatura in asignaturas:
+            nombre_carrera = asignatura.ano.carrera.nombre
+            if nombre_carrera != carrera_actual:
+                opciones_agrupadas.append((nombre_carrera, []))
+                carrera_actual = nombre_carrera
+            opciones_agrupadas[-1][1].append(
+                (asignatura.pk, f'{asignatura.nombre} ({asignatura.ano.numero}º año)')
+            )
+        self.fields['asignatura'].choices = [
+            ('', 'Selecciona una asignatura'),
+        ] + opciones_agrupadas
+
+        if self.is_bound:
+            asignatura_seleccionada = self.data.get('asignatura', '')
+        elif self.instance and self.instance.pk:
+            asignatura_seleccionada = self.instance.asignatura_id
+        else:
+            asignatura_seleccionada = self.initial.get('asignatura', '')
+        self.fields['asignatura'].widget.attrs['data-selected'] = (
+            str(asignatura_seleccionada) if asignatura_seleccionada else ''
+        )
+
+        tipo = ''
+        if self.is_bound:
+            tipo = self.data.get('tipo', '')
+        elif self.instance and self.instance.pk:
+            tipo = self.instance.tipo
+        else:
+            tipo = self.initial.get('tipo', '')
+        if tipo == Recurso.Tipo.VIDEOCLASE:
+            self.fields['archivo'].required = False
+
         self.order_fields(
-            ['titulo', 'descripcion', 'tipo', 'carrera', 'asignatura', 'archivo']
+            [
+                'titulo',
+                'descripcion',
+                'tipo',
+                'carrera',
+                'asignatura',
+                'url_externa',
+                'archivo',
+                'confirmar_duplicado',
+            ]
         )
         self.fields['archivo'].widget.attrs.update({'class': INPUT_CLASS})
+        self.fields['confirmar_duplicado'].widget.attrs.update(
+            {'class': 'h-4 w-4 rounded border-gray-300 text-blue-600'}
+        )
 
     def clean_titulo(self):
         titulo = (self.cleaned_data.get('titulo') or '').strip()
@@ -60,9 +129,11 @@ class RecursoForm(forms.ModelForm):
         return titulo
 
     def clean_archivo(self):
+        if self.is_bound and self.data.get('tipo') == Recurso.Tipo.VIDEOCLASE:
+            return None
         archivo = self.cleaned_data.get('archivo')
         if not archivo:
-            raise forms.ValidationError('Este campo es obligatorio.')
+            return None
         ext = os.path.splitext(archivo.name)[1].lower()
         if ext not in ALLOWED_EXTENSIONS:
             raise forms.ValidationError(
@@ -71,3 +142,43 @@ class RecursoForm(forms.ModelForm):
         if archivo.size > MAX_FILE_SIZE:
             raise forms.ValidationError('El archivo supera el tamaño máximo de 20 MB.')
         return archivo
+
+    def clean(self):
+        cleaned_data = super().clean()
+        tipo = cleaned_data.get('tipo')
+        archivo = cleaned_data.get('archivo')
+        url_externa = (cleaned_data.get('url_externa') or '').strip()
+        cleaned_data['url_externa'] = url_externa
+
+        if tipo == Recurso.Tipo.VIDEOCLASE:
+            if not url_externa:
+                self.add_error('url_externa', 'La videoclase necesita un enlace.')
+            cleaned_data['archivo'] = None
+            return cleaned_data
+
+        if url_externa:
+            self.add_error(
+                'url_externa',
+                'Solo las videoclases pueden tener un enlace externo.',
+            )
+
+        if not archivo:
+            if not (self.instance and self.instance.pk):
+                self.add_error('archivo', 'Este campo es obligatorio.')
+            return cleaned_data
+
+        hash_sha256 = calcular_hash_sha256(archivo)
+        self.hash_calculado = hash_sha256
+        duplicados = Archivo.objects.filter(hash_sha256=hash_sha256)
+        if self.instance and self.instance.pk:
+            duplicados = duplicados.exclude(recurso_id=self.instance.pk)
+        if duplicados.exists():
+            if cleaned_data.get('confirmar_duplicado'):
+                self.duplicado_confirmado = True
+            else:
+                self.add_error(
+                    'confirmar_duplicado',
+                    'Ya existe un archivo idéntico en el sistema. '
+                    'Marca la casilla si deseas publicarlo igualmente.',
+                )
+        return cleaned_data

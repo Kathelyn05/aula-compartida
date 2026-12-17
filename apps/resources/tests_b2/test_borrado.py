@@ -72,7 +72,7 @@ class RecursoBorradoTests(TestCase):
 
         response = self.client.post(self.url)
 
-        self.assertRedirects(response, reverse('core:home'))
+        self.assertRedirects(response, reverse('resources:mis_recursos'))
         self.assertFalse(Recurso.objects.filter(pk=self.recurso.pk).exists())
         self.assertFalse(Archivo.objects.filter(recurso_id=self.recurso.pk).exists())
         self.assertFalse(os.path.exists(ruta))

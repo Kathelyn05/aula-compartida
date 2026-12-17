@@ -40,20 +40,29 @@
     </div>
 
     <div>
-      <label for="id_asignatura" class="block text-sm font-medium text-gray-700 mb-1">Asignatura</label>
-      <select name="asignatura" id="id_asignatura" data-selected="{{ form.asignatura.value|default:'' }}"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
-        <option value="">Selecciona primero una carrera</option>
-      </select>
+      <label for="{{ form.asignatura.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Asignatura</label>
+      {{ form.asignatura }}
       <p id="asignatura-status" aria-live="polite" class="mt-1 text-xs text-gray-500"></p>
       {% for error in form.asignatura.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
     </div>
 
-    <div>
+    <div id="url-externa-field" class="hidden">
+      <label for="{{ form.url_externa.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Enlace de la videoclase</label>
+      {{ form.url_externa }}
+      <p class="mt-1 text-xs text-gray-500">Pega el enlace de YouTube, Vimeo u otra plataforma.</p>
+      {% for error in form.url_externa.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div id="archivo-field">
       <label for="{{ form.archivo.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Archivo</label>
       {{ form.archivo }}
       <p class="mt-1 text-xs text-gray-500">Formatos: PDF, DOC, DOCX, PPT, PPTX, JPG, JPEG, PNG. Máx. 20 MB.</p>
       {% for error in form.archivo.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
+      <label for="{{ form.confirmar_duplicado.id_for_label }}" class="mt-2 flex items-start gap-2 text-sm text-gray-700">
+        {{ form.confirmar_duplicado }}
+        <span>Confirmo que quiero publicar un archivo duplicado</span>
+      </label>
+      {% for error in form.confirmar_duplicado.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -110,12 +119,22 @@
     }
 
     asignaturaSelect.appendChild(crearOpcionVacia('Selecciona una asignatura', false));
+    var grupoActual = null;
+    var contenedor = asignaturaSelect;
     filtradas.forEach(function (a) {
+      var nombreCarrera = a.carrera_nombre || 'Otras carreras';
+      if (nombreCarrera !== grupoActual) {
+        var grupo = document.createElement('optgroup');
+        grupo.label = nombreCarrera;
+        asignaturaSelect.appendChild(grupo);
+        contenedor = grupo;
+        grupoActual = nombreCarrera;
+      }
       var opt = document.createElement('option');
       opt.value = String(a.id);
-      opt.textContent = a.nombre;
+      opt.textContent = a.nombre + ' (' + a.ano_numero + 'º año)';
       if (String(a.id) === String(seleccion)) opt.selected = true;
-      asignaturaSelect.appendChild(opt);
+      contenedor.appendChild(opt);
     });
 
     if (statusEl) {
@@ -141,6 +160,29 @@
   carreraSelect.addEventListener('change', function () {
     poblarAsignaturas(carreraSelect.value, '');
   });
+
+  var tipoSelect = document.getElementById('id_tipo');
+  var urlField = document.getElementById('url-externa-field');
+  var archivoField = document.getElementById('archivo-field');
+  var archivoInput = document.getElementById('id_archivo');
+  var urlTieneError = {{ form.url_externa.errors|yesno:"true,false" }};
+  var archivoTieneError = {{ form.archivo.errors|yesno:"true,false" }};
+  var duplicadoTieneError = {{ form.confirmar_duplicado.errors|yesno:"true,false" }};
+
+  function actualizarTipo() {
+    if (!tipoSelect) return;
+    var esVideoclase = tipoSelect.value === 'videoclase';
+    if (urlField) urlField.classList.toggle('hidden', !esVideoclase && !urlTieneError);
+    if (archivoField) {
+      archivoField.classList.toggle('hidden', esVideoclase && !archivoTieneError && !duplicadoTieneError);
+    }
+    if (archivoInput) archivoInput.required = !esVideoclase;
+  }
+
+  if (tipoSelect) {
+    tipoSelect.addEventListener('change', actualizarTipo);
+    actualizarTipo();
+  }
 })();
 </script>
 {% endblock %}

@@ -39,20 +39,30 @@
       {% for error in form.asignatura.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
     </div>
 
-    <div>
+    <div id="url-externa-field">
+      <label for="{{ form.url_externa.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Enlace de la videoclase</label>
+      {{ form.url_externa }}
+      <p class="mt-1 text-xs text-gray-500">Solo para videoclases. Pega el enlace de YouTube, Vimeo u otra plataforma.</p>
+      {% for error in form.url_externa.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div id="archivo-field">
       <label for="{{ form.archivo.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Archivo</label>
       {{ form.archivo }}
-      {% with archivo_actual=recurso.archivos.first %}
-        {% if archivo_actual %}
-          <p class="mt-1 text-xs text-gray-500">Archivo actual: {{ archivo_actual.nombre_original }}</p>
-        {% endif %}
-      {% endwith %}
+      {% if archivo_vigente %}
+        <p class="mt-1 text-xs text-gray-500">Versión actual: {{ archivo_vigente.nombre_original }}</p>
+      {% endif %}
       {% if form.archivo.help_text %}
         <p class="mt-1 text-xs text-gray-500">{{ form.archivo.help_text }}</p>
       {% endif %}
       <p class="mt-1 text-xs text-gray-500">Formatos: PDF, DOC, DOCX, PPT, PPTX, JPG, JPEG, PNG. Máx. 20 MB.</p>
-      <p class="mt-1 text-xs text-amber-700">Si subes un archivo distinto, se eliminarán los comentarios y valoraciones anteriores.</p>
+      <p class="mt-1 text-xs text-amber-700">Si subes un archivo distinto, se guardará como nueva versión. Se conservan las versiones anteriores, los comentarios y las valoraciones.</p>
       {% for error in form.archivo.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
+      <label for="{{ form.confirmar_duplicado.id_for_label }}" class="mt-2 flex items-start gap-2 text-sm text-gray-700">
+        {{ form.confirmar_duplicado }}
+        <span>Confirmo que quiero publicar un archivo duplicado</span>
+      </label>
+      {% for error in form.confirmar_duplicado.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -61,4 +71,29 @@
     </div>
   </form>
 </section>
+
+<script>
+(function () {
+  var tipoSelect = document.getElementById('id_tipo');
+  var urlField = document.getElementById('url-externa-field');
+  var archivoField = document.getElementById('archivo-field');
+  var urlTieneError = {{ form.url_externa.errors|yesno:"true,false" }};
+  var archivoTieneError = {{ form.archivo.errors|yesno:"true,false" }};
+  var duplicadoTieneError = {{ form.confirmar_duplicado.errors|yesno:"true,false" }};
+
+  function actualizarTipo() {
+    if (!tipoSelect) return;
+    var esVideoclase = tipoSelect.value === 'videoclase';
+    if (urlField) urlField.classList.toggle('hidden', !esVideoclase && !urlTieneError);
+    if (archivoField) {
+      archivoField.classList.toggle('hidden', esVideoclase && !archivoTieneError && !duplicadoTieneError);
+    }
+  }
+
+  if (tipoSelect) {
+    tipoSelect.addEventListener('change', actualizarTipo);
+    actualizarTipo();
+  }
+})();
+</script>
 {% endblock %}

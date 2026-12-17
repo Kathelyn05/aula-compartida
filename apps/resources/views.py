@@ -1,5 +1,3 @@
-import hashlib
-
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
@@ -13,16 +11,8 @@ from django.views.generic import DeleteView, DetailView, ListView, UpdateView
 
 from apps.academic.models import Asignatura, Carrera
 
-from .forms import RecursoForm
+from .forms import RecursoForm, calcular_hash_sha256
 from .models import Archivo, Recurso
-
-
-def calcular_hash_sha256(uploaded_file):
-    sha = hashlib.sha256()
-    for chunk in uploaded_file.chunks():
-        sha.update(chunk)
-    uploaded_file.seek(0)
-    return sha.hexdigest()
 
 
 def recursos_visibles_para(user):
@@ -76,13 +66,32 @@ class RecursoCreateView(LoginRequiredMixin, View):
             'form': form,
             'carreras': Carrera.objects.filter(activa=True).order_by('nombre'),
             'asignaturas_json': [
-                {'id': a.pk, 'nombre': a.nombre, 'carrera_id': a.ano.carrera_id}
+                {
+                    'id': a.pk,
+                    'nombre': a.nombre,
+                    'carrera_id': a.ano.carrera_id,
+                    'carrera_nombre': a.ano.carrera.nombre,
+                    'ano_id': a.ano_id,
+                    'ano_numero': a.ano.numero,
+                }
                 for a in asignaturas
             ],
         }
 
     def get(self, request):
-        form = RecursoForm()
+        initial = {}
+        asignatura_id = request.GET.get('asignatura', '').strip()
+        if asignatura_id.isdigit():
+            asignatura = (
+                Asignatura.objects
+                .filter(pk=asignatura_id, activa=True)
+                .select_related('ano')
+                .first()
+            )
+            if asignatura:
+                initial['asignatura'] = asignatura.pk
+                initial['carrera'] = str(asignatura.ano.carrera_id)
+        form = RecursoForm(initial=initial)
         return render(request, self.template_name, self._context(form))
 
     def post(self, request):
@@ -90,37 +99,39 @@ class RecursoCreateView(LoginRequiredMixin, View):
         if not form.is_valid():
             return render(request, self.template_name, self._context(form))
 
-        uploaded_file = form.cleaned_data['archivo']
-        hash_sha256 = calcular_hash_sha256(uploaded_file)
-        duplicado_global = Archivo.objects.filter(hash_sha256=hash_sha256).exists()
-
+        tipo = form.cleaned_data['tipo']
         try:
             with transaction.atomic():
                 recurso = Recurso.objects.create(
                     titulo=form.cleaned_data['titulo'],
                     descripcion=form.cleaned_data.get('descripcion', ''),
-                    tipo=form.cleaned_data['tipo'],
+                    tipo=tipo,
                     asignatura=form.cleaned_data['asignatura'],
                     autor=request.user,
                     estado=Recurso.Estado.PENDIENTE,
+                    url_externa=form.cleaned_data.get('url_externa', ''),
                 )
-                Archivo.objects.create(
-                    recurso=recurso,
-                    archivo=uploaded_file,
-                    nombre_original=uploaded_file.name,
-                    tipo_mime=getattr(uploaded_file, 'content_type', '') or '',
-                    tamano_bytes=uploaded_file.size or 0,
-                    hash_sha256=hash_sha256,
-                )
+                if tipo != Recurso.Tipo.VIDEOCLASE:
+                    uploaded_file = form.cleaned_data['archivo']
+                    hash_sha256 = form.hash_calculado or calcular_hash_sha256(uploaded_file)
+                    Archivo.objects.create(
+                        recurso=recurso,
+                        archivo=uploaded_file,
+                        nombre_original=uploaded_file.name,
+                        tipo_mime=getattr(uploaded_file, 'content_type', '') or '',
+                        tamano_bytes=uploaded_file.size or 0,
+                        hash_sha256=hash_sha256,
+                        es_vigente=True,
+                    )
         except IntegrityError:
             form.add_error('archivo', 'Archivo duplicado en este recurso.')
             return render(request, self.template_name, self._context(form))
 
         messages.success(request, 'Recurso enviado para revisión.')
-        if duplicado_global:
+        if form.duplicado_confirmado:
             messages.warning(
                 request,
-                'Ya existe un archivo idéntico en el sistema.',
+                'Publicaste un archivo idéntico a uno que ya existe en el sistema.',
             )
         return redirect('resources:mis_recursos')
 
@@ -138,7 +149,19 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
         self.titulo_anterior = recurso.titulo
         self.descripcion_anterior = recurso.descripcion
         self.asignatura_anterior_id = recurso.asignatura_id
+        self.tipo_anterior = recurso.tipo
+        self.url_externa_anterior = recurso.url_externa
         return recurso
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['archivo_vigente'] = self.object.archivos.filter(
+            es_vigente=True
+        ).first()
+        context['versiones_anteriores'] = self.object.archivos.filter(
+            es_vigente=False
+        ).order_by('-fecha_subida', '-pk')
+        return context
 
     def form_valid(self, form):
         archivo = form.cleaned_data.get('archivo')
@@ -146,38 +169,39 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
         titulo_anterior = self.titulo_anterior
         descripcion_anterior = self.descripcion_anterior
         asignatura_anterior_id = self.asignatura_anterior_id
+        tipo_anterior = self.tipo_anterior
+        url_externa_anterior = self.url_externa_anterior
 
-        comentarios_eliminados = 0
-        valoraciones_eliminadas = 0
         archivo_cambiado = False
         with transaction.atomic():
             recurso = form.save()
             if archivo:
-                hash_sha256 = calcular_hash_sha256(archivo)
-                archivo_anterior = recurso.archivos.first()
+                hash_sha256 = form.hash_calculado or calcular_hash_sha256(archivo)
+                archivo_anterior = recurso.archivos.filter(es_vigente=True).first()
                 archivo_cambiado = (
                     archivo_anterior is None
                     or archivo_anterior.hash_sha256 != hash_sha256
                 )
-                if archivo_anterior:
-                    archivo_anterior.archivo.delete(save=False)
-                    archivo_anterior.delete()
-                Archivo.objects.create(
-                    recurso=recurso,
-                    archivo=archivo,
-                    nombre_original=archivo.name,
-                    tipo_mime=getattr(archivo, 'content_type', '') or '',
-                    tamano_bytes=archivo.size or 0,
-                    hash_sha256=hash_sha256,
-                )
                 if archivo_cambiado:
-                    comentarios_eliminados, _ = recurso.comentarios.all().delete()
-                    valoraciones_eliminadas, _ = recurso.valoraciones.all().delete()
+                    recurso.archivos.filter(es_vigente=True).update(
+                        es_vigente=False
+                    )
+                    Archivo.objects.create(
+                        recurso=recurso,
+                        archivo=archivo,
+                        nombre_original=archivo.name,
+                        tipo_mime=getattr(archivo, 'content_type', '') or '',
+                        tamano_bytes=archivo.size or 0,
+                        hash_sha256=hash_sha256,
+                        es_vigente=True,
+                    )
 
             campos_relevantes_cambiados = (
                 titulo_anterior != recurso.titulo
                 or descripcion_anterior != recurso.descripcion
                 or asignatura_anterior_id != recurso.asignatura_id
+                or tipo_anterior != recurso.tipo
+                or url_externa_anterior != recurso.url_externa
             )
             debe_revisarse = (
                 estado_anterior in (Recurso.Estado.RECHAZADO, Recurso.Estado.RETIRADO)
@@ -191,25 +215,25 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
                 recurso.motivo_moderacion = ''
                 recurso.save()
 
-        if comentarios_eliminados or valoraciones_eliminadas:
-            messages.warning(
-                self.request,
-                f'Se cambió el archivo: se eliminaron {comentarios_eliminados} comentario(s) '
-                f'y {valoraciones_eliminadas} valoración(es) anteriores.',
-            )
         if debe_revisarse:
             messages.info(
                 self.request,
                 'El recurso se ha enviado de nuevo a revisión.',
             )
-        messages.success(self.request, 'Recurso actualizado correctamente')
+        if archivo_cambiado:
+            messages.success(
+                self.request,
+                'Recurso actualizado. Se guardó una nueva versión del archivo.',
+            )
+        else:
+            messages.success(self.request, 'Recurso actualizado correctamente')
         return redirect('resources:recurso_detalle', pk=recurso.pk)
 
 
 class RecursoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Recurso
     template_name = 'resources/recurso_confirm_delete.html'
-    success_url = reverse_lazy('core:home')
+    success_url = reverse_lazy('resources:mis_recursos')
 
     def test_func(self):
         recurso = self.get_object()
@@ -241,12 +265,37 @@ class RecursoDetailView(DetailView):
         except Http404:
             return render(request, 'resources/recurso_no_encontrado.html', status=404)
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        archivos = list(context['recurso'].archivos.all())
+        context['archivo_vigente'] = next(
+            (archivo for archivo in archivos if archivo.es_vigente),
+            None,
+        )
+        context['archivos_anteriores'] = sorted(
+            (archivo for archivo in archivos if not archivo.es_vigente),
+            key=lambda archivo: (archivo.fecha_subida, archivo.pk),
+            reverse=True,
+        )
+        return context
+
 
 class ArchivoDownloadView(View):
     def get(self, request, pk):
         archivo = get_object_or_404(Archivo.objects.select_related('recurso'), pk=pk)
         if not recursos_visibles_para(request.user).filter(pk=archivo.recurso_id).exists():
             raise Http404
+
+        if not archivo.es_vigente:
+            puede_ver_versiones = (
+                request.user.is_authenticated
+                and (
+                    request.user.pk == archivo.recurso.autor_id
+                    or request.user.es_moderador
+                )
+            )
+            if not puede_ver_versiones:
+                raise Http404
 
         try:
             contenido = archivo.archivo.open('rb')

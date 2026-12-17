@@ -154,7 +154,7 @@ class ResourcesBasicTests(TestCase):
         response = self.client.post(reverse('resources:recurso_borrar', args=[recurso.pk]))
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response['Location'], reverse('core:home'))
+        self.assertEqual(response['Location'], reverse('resources:mis_recursos'))
         self.assertFalse(Recurso.objects.filter(pk=recurso.pk).exists())
         self.assertFalse(Archivo.objects.filter(pk=archivo.pk).exists())
         self.assertFalse(os.path.exists(ruta))
