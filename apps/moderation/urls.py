@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     ModerationDashboardView,
     aprobar_recurso,
+    mantener_comentario,
     ocultar_comentario,
     rechazar_recurso,
     resolver_reporte,
@@ -17,5 +18,6 @@ urlpatterns = [
     path('recurso/<int:pk>/rechazar/', rechazar_recurso, name='rechazar'),
     path('recurso/<int:pk>/retirar/', retirar_recurso, name='retirar'),
     path('comentario/<int:pk>/ocultar/', ocultar_comentario, name='ocultar_comentario'),
+    path('comentario/<int:pk>/mantener/', mantener_comentario, name='mantener_comentario'),
     path('reporte/<int:pk>/resolver/', resolver_reporte, name='resolver_reporte'),
 ]

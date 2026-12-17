@@ -1,8 +1,6 @@
 {% load interaction_tags %}
 {% datos_interacciones recurso as datos %}
 <section class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-  <h2 class="text-lg font-semibold text-gray-900 mb-4">Reportar recurso</h2>
-
   {% include 'interactions/messages.html' with tag='reporte' %}
 
   {% if user.is_authenticated %}

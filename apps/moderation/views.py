@@ -51,7 +51,12 @@ class ModerationDashboardView(LoginRequiredMixin, UserPassesTestMixin, TemplateV
             .select_related('recurso', 'recurso__autor', 'usuario')
             .order_by('recurso_id', '-fecha')
         )
-        context['comentarios_reportados'] = []
+        context['comentarios_reportados'] = (
+            Comentario.objects
+            .filter(activo=True)
+            .select_related('usuario', 'recurso', 'recurso__autor')
+            .order_by('-fecha')
+        )
         return context
 
 
@@ -101,6 +106,15 @@ def ocultar_comentario(request, pk):
     comentario.activo = False
     comentario.save(update_fields=['activo'])
     messages.success(request, 'Comentario ocultado.')
+    return redirect('moderation:dashboard')
+
+
+@login_required
+@require_POST
+@solo_moderador
+def mantener_comentario(request, pk):
+    get_object_or_404(Comentario, pk=pk)
+    messages.success(request, 'Comentario mantenido visible.')
     return redirect('moderation:dashboard')
 
 

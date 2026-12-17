@@ -146,3 +146,64 @@ class ModeracionTests(TestCase):
         comentario.refresh_from_db()
         self.assertRedirects(response, reverse('moderation:dashboard'))
         self.assertFalse(comentario.activo)
+
+    def test_dashboard_muestra_comentarios_activos_para_moderacion(self):
+        comentario = Comentario.objects.create(
+            recurso=self.recurso,
+            usuario=self.usuario,
+            texto='Comentario visible para revisión.',
+        )
+        self.client.force_login(self.moderador)
+
+        response = self.client.get(reverse('moderation:dashboard'))
+
+        self.assertContains(response, 'Comentarios reportados')
+        self.assertContains(response, comentario.texto)
+        self.assertContains(response, 'Mantener visible')
+
+    def test_comentario_oculto_desaparece_del_panel_y_del_detalle(self):
+        self.recurso.estado = Recurso.Estado.APROBADO
+        self.recurso.save(update_fields=['estado'])
+        comentario = Comentario.objects.create(
+            recurso=self.recurso,
+            usuario=self.usuario,
+            texto='Comentario que será ocultado.',
+        )
+        self.client.force_login(self.moderador)
+
+        self.client.post(reverse('moderation:ocultar_comentario', args=[comentario.pk]))
+
+        panel = self.client.get(reverse('moderation:dashboard'))
+        detalle = self.client.get(reverse('resources:recurso_detalle', args=[self.recurso.pk]))
+        self.assertNotContains(panel, comentario.texto)
+        self.assertNotContains(detalle, comentario.texto)
+
+    def test_moderador_puede_mantener_comentario_visible(self):
+        comentario = Comentario.objects.create(
+            recurso=self.recurso,
+            usuario=self.usuario,
+            texto='Comentario que se mantiene visible.',
+        )
+        self.client.force_login(self.moderador)
+
+        response = self.client.post(
+            reverse('moderation:mantener_comentario', args=[comentario.pk])
+        )
+
+        comentario.refresh_from_db()
+        self.assertRedirects(response, reverse('moderation:dashboard'))
+        self.assertTrue(comentario.activo)
+
+    def test_usuario_normal_no_puede_mantener_comentario(self):
+        comentario = Comentario.objects.create(
+            recurso=self.recurso,
+            usuario=self.usuario,
+            texto='Comentario protegido.',
+        )
+        self.client.force_login(self.usuario)
+
+        response = self.client.post(
+            reverse('moderation:mantener_comentario', args=[comentario.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)

@@ -137,9 +137,15 @@
   </div>
 
   {% if recurso.estado == 'aprobado' %}
-    <div class="mt-6">
-      {% include 'interactions/valoracion_widget.html' with promedio=recurso.promedio total_valoraciones=recurso.valoraciones.count %}
-    </div>
+    {% if user == recurso.autor %}
+      <div class="mt-6 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+        Eres el autor de este recurso.
+      </div>
+    {% else %}
+      <div class="mt-6">
+        {% include 'interactions/valoracion_widget.html' with promedio=recurso.promedio total_valoraciones=recurso.valoraciones.count %}
+      </div>
+    {% endif %}
 
     <div class="mt-4">
       {% include 'interactions/favorito_boton.html' %}

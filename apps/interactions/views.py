@@ -50,6 +50,8 @@ def _recurso_aprobado(recurso_id):
 @require_POST
 def valorar(request, recurso_id):
     recurso = _recurso_aprobado(recurso_id)
+    if recurso.autor_id == request.user.pk:
+        raise PermissionDenied
     form = ValoracionForm(request.POST)
     if not form.is_valid():
         _mostrar_errores(request, form, 'valoracion')
