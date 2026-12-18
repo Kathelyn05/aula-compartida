@@ -5,7 +5,7 @@ services:
     plan: free
     buildCommand: './build.sh'
     startCommand: 'gunicorn config.wsgi:application'
-    healthCheckPath: '/'
+    healthCheckPath: '/healthz'
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -17,6 +17,8 @@ services:
         generateValue: true
       - key: DEBUG
         value: 'False'
+      - key: USE_B2
+        value: 'True'
       - key: ALLOWED_HOSTS
         value: 'aula-compartida.onrender.com'
       - key: CSRF_TRUSTED_ORIGINS

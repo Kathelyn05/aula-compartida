@@ -35,7 +35,12 @@ class Recurso(models.Model):
             )
         ],
     )
-    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='recursos')
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='recursos',
+    )
     avalado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -44,7 +49,7 @@ class Recurso(models.Model):
         related_name='recursos_avalados',
     )
     fecha_avalado = models.DateTimeField(null=True, blank=True)
-    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.APROBADO)
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
     motivo_moderacion = models.TextField(
         blank=True,
         default='',
@@ -67,6 +72,12 @@ class Recurso(models.Model):
 
     def __str__(self):
         return self.titulo
+
+    @property
+    def nombre_autor(self):
+        if self.autor:
+            return self.autor.nombre_visible
+        return 'Autor eliminado'
 
 
 class Etiqueta(models.Model):

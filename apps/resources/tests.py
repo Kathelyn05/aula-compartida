@@ -1,12 +1,15 @@
 import hashlib
 import os
 import tempfile
+from io import StringIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.academic.models import AnoAcademico, Asignatura, Carrera, Universidad
+from apps.core.management.commands.seed_demo import DEMO_PREFIX
 from apps.resources.forms import MAX_FILE_SIZE
 from apps.resources.models import Archivo, Recurso
 from apps.users.models import User
@@ -151,7 +154,8 @@ class ResourcesBasicTests(TestCase):
         ruta = archivo.archivo.path
         self.client.force_login(self.usuario)
 
-        response = self.client.post(reverse('resources:recurso_borrar', args=[recurso.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('resources:recurso_borrar', args=[recurso.pk]))
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response['Location'], reverse('resources:mis_recursos'))
@@ -174,3 +178,67 @@ class ResourcesBasicTests(TestCase):
         self.assertEqual(recurso.contador_descargas, 2)
         self.assertEqual(archivo.nombre_original, 'ajeno-b5.pdf')
         self.assertTrue(os.path.exists(ruta))
+
+    def test_recurso_default_estado_es_pendiente(self):
+        recurso = Recurso.objects.create(
+            titulo='Recurso con estado por defecto',
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=self.usuario,
+        )
+
+        self.assertEqual(recurso.estado, Recurso.Estado.PENDIENTE)
+        recurso.refresh_from_db()
+        self.assertEqual(recurso.estado, Recurso.Estado.PENDIENTE)
+
+    def test_recurso_creado_desde_vista_es_pendiente(self):
+        self.client.force_login(self.usuario)
+
+        response = self.publicar('estado-vista-b5.pdf', b'contenido de prueba')
+
+        self.assertEqual(response.status_code, 302)
+        recurso = Recurso.objects.get(titulo='Publicación B5')
+        self.assertEqual(recurso.estado, Recurso.Estado.PENDIENTE)
+
+    def test_recurso_creado_desde_seed_es_aprobado(self):
+        call_command('seed_demo', stdout=StringIO())
+
+        recursos = Recurso.objects.filter(titulo__startswith=DEMO_PREFIX)
+        self.assertTrue(recursos.exists())
+        for recurso in recursos:
+            with self.subTest(recurso=recurso.titulo):
+                self.assertEqual(recurso.estado, Recurso.Estado.APROBADO)
+
+    def test_borrar_usuario_conserva_recursos(self):
+        recurso = self.crear_recurso(self.otro_usuario, 'Recurso huerfano B14')
+        archivo = self.crear_archivo(recurso, 'huerfano.pdf', b'contenido')
+        ruta = archivo.archivo.path
+
+        self.otro_usuario.delete()
+
+        recurso.refresh_from_db()
+        self.assertIsNone(recurso.autor)
+        self.assertEqual(recurso.nombre_autor, 'Autor eliminado')
+        self.assertTrue(Recurso.objects.filter(pk=recurso.pk).exists())
+        self.assertTrue(Archivo.objects.filter(pk=archivo.pk).exists())
+        self.assertTrue(os.path.exists(ruta))
+
+        detalle = self.client.get(
+            reverse('resources:recurso_detalle', args=[recurso.pk])
+        )
+        self.assertContains(detalle, 'Autor eliminado')
+        busqueda = self.client.get(reverse('core:search'), {'q': 'huerfano'})
+        self.assertContains(busqueda, 'Autor eliminado')
+        home = self.client.get(reverse('core:home'))
+        self.assertContains(home, 'Autor eliminado')
+
+    def test_nombre_autor_muestra_autor_eliminado(self):
+        recurso = Recurso.objects.create(
+            titulo='Recurso sin autor B14',
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=None,
+        )
+
+        self.assertIsNone(recurso.autor)
+        self.assertEqual(recurso.nombre_autor, 'Autor eliminado')

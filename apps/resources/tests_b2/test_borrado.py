@@ -54,6 +54,7 @@ class RecursoBorradoTests(TestCase):
             tipo=Recurso.Tipo.APUNTE,
             asignatura=self.asignatura,
             autor=self.autor,
+            estado=Recurso.Estado.APROBADO,
         )
         self.archivo = Archivo.objects.create(
             recurso=self.recurso,
@@ -70,7 +71,8 @@ class RecursoBorradoTests(TestCase):
         self.assertTrue(os.path.exists(ruta))
         self.client.force_login(self.autor)
 
-        response = self.client.post(self.url)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url)
 
         self.assertRedirects(response, reverse('resources:mis_recursos'))
         self.assertFalse(Recurso.objects.filter(pk=self.recurso.pk).exists())

@@ -153,13 +153,14 @@ def aprobar_recurso(request, pk):
     recurso.estado = Recurso.Estado.APROBADO
     recurso.motivo_moderacion = ''
     recurso.save(update_fields=['estado', 'motivo_moderacion', 'fecha_actualizacion'])
-    notificar(
-        recurso.autor,
-        Notificacion.Tipo.RECURSO_APROBADO,
-        f'Tu recurso "{recurso.titulo}" ha sido aprobado.',
-        url=reverse('resources:recurso_detalle', args=[recurso.pk]),
-        actor=request.user,
-    )
+    if recurso.autor_id is not None:
+        notificar(
+            recurso.autor,
+            Notificacion.Tipo.RECURSO_APROBADO,
+            f'Tu recurso "{recurso.titulo}" ha sido aprobado.',
+            url=reverse('resources:recurso_detalle', args=[recurso.pk]),
+            actor=request.user,
+        )
     messages.success(request, f'Recurso aprobado: {recurso.titulo}')
     return redirect('moderation:dashboard')
 
@@ -173,13 +174,14 @@ def rechazar_recurso(request, pk):
     recurso.estado = Recurso.Estado.RECHAZADO
     recurso.motivo_moderacion = motivo
     recurso.save(update_fields=['estado', 'motivo_moderacion', 'fecha_actualizacion'])
-    notificar(
-        recurso.autor,
-        Notificacion.Tipo.RECURSO_RECHAZADO,
-        f'Tu recurso "{recurso.titulo}" ha sido rechazado. Motivo: {motivo}',
-        url=reverse('resources:recurso_detalle', args=[recurso.pk]),
-        actor=request.user,
-    )
+    if recurso.autor_id is not None:
+        notificar(
+            recurso.autor,
+            Notificacion.Tipo.RECURSO_RECHAZADO,
+            f'Tu recurso "{recurso.titulo}" ha sido rechazado. Motivo: {motivo}',
+            url=reverse('resources:recurso_detalle', args=[recurso.pk]),
+            actor=request.user,
+        )
     messages.warning(request, f'Recurso rechazado: {recurso.titulo}')
     return redirect('moderation:dashboard')
 
@@ -193,13 +195,14 @@ def retirar_recurso(request, pk):
     recurso.estado = Recurso.Estado.RETIRADO
     recurso.motivo_moderacion = motivo
     recurso.save(update_fields=['estado', 'motivo_moderacion', 'fecha_actualizacion'])
-    notificar(
-        recurso.autor,
-        Notificacion.Tipo.RECURSO_RETIRADO,
-        f'Tu recurso "{recurso.titulo}" ha sido retirado. Motivo: {motivo}',
-        url=reverse('resources:recurso_detalle', args=[recurso.pk]),
-        actor=request.user,
-    )
+    if recurso.autor_id is not None:
+        notificar(
+            recurso.autor,
+            Notificacion.Tipo.RECURSO_RETIRADO,
+            f'Tu recurso "{recurso.titulo}" ha sido retirado. Motivo: {motivo}',
+            url=reverse('resources:recurso_detalle', args=[recurso.pk]),
+            actor=request.user,
+        )
     messages.warning(request, f'Recurso retirado: {recurso.titulo}')
     return redirect('moderation:dashboard')
 

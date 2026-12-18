@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Max, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -260,7 +261,7 @@ def comentar(request, recurso_id):
         texto=form.cleaned_data['texto'],
         activo=True,
     )
-    if recurso.autor_id != request.user.pk:
+    if recurso.autor_id is not None and recurso.autor_id != request.user.pk:
         notificar(
             recurso.autor,
             Notificacion.Tipo.COMENTARIO_NUEVO,
@@ -320,20 +321,26 @@ def reportar(request, recurso_id):
         messages.info(request, 'Ya reportaste este recurso', extra_tags='reporte')
         return redirect('resources:recurso_detalle', pk=recurso_id)
 
-    Reporte.objects.create(
-        recurso=recurso,
-        usuario=request.user,
-        motivo=motivo,
-        descripcion=form.cleaned_data.get('descripcion', ''),
-        estado=Reporte.Estado.PENDIENTE,
-    )
-    notificar(
-        recurso.autor,
-        Notificacion.Tipo.REPORTE_RECIBIDO,
-        f'Tu recurso "{recurso.titulo}" ha recibido un reporte: '
-        f'{dict(Reporte.Motivo.choices)[motivo]}.',
-        url=reverse('resources:recurso_detalle', args=[recurso.pk]),
-        actor=request.user,
-    )
+    try:
+        with transaction.atomic():
+            Reporte.objects.create(
+                recurso=recurso,
+                usuario=request.user,
+                motivo=motivo,
+                descripcion=form.cleaned_data.get('descripcion', ''),
+                estado=Reporte.Estado.PENDIENTE,
+            )
+    except IntegrityError:
+        messages.info(request, 'Ya reportaste este recurso', extra_tags='reporte')
+        return redirect('resources:recurso_detalle', pk=recurso_id)
+    if recurso.autor_id is not None:
+        notificar(
+            recurso.autor,
+            Notificacion.Tipo.REPORTE_RECIBIDO,
+            f'Tu recurso "{recurso.titulo}" ha recibido un reporte: '
+            f'{dict(Reporte.Motivo.choices)[motivo]}.',
+            url=reverse('resources:recurso_detalle', args=[recurso.pk]),
+            actor=request.user,
+        )
     messages.success(request, 'Tu reporte se ha enviado.', extra_tags='reporte')
     return redirect('resources:recurso_detalle', pk=recurso_id)

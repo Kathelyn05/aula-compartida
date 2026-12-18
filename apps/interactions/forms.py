@@ -88,7 +88,11 @@ class ReporteForm(forms.ModelForm):
     descripcion = forms.CharField(
         label='Descripción (opcional)',
         required=False,
+        max_length=1000,
         widget=forms.Textarea(attrs={'class': INPUT_CLASS, 'rows': 4}),
+        error_messages={
+            'max_length': 'La descripción no puede superar los 1000 caracteres.',
+        },
     )
 
     class Meta:

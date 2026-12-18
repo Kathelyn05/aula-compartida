@@ -11,7 +11,7 @@
       </span>
       <div class="flex flex-wrap items-center gap-2 sm:gap-3">
         <span class="text-sm text-gray-500">{{ recurso.fecha_creacion|date:"d M Y" }}</span>
-        {% if user == recurso.autor %}
+        {% if user == recurso.autor or not recurso.autor and user.es_moderador %}
           <a href="{% url 'resources:recurso_editar' recurso.pk %}" class="text-sm font-medium text-blue-600 hover:text-blue-800">Editar</a>
           <a href="{% url 'resources:recurso_borrar' recurso.pk %}"
              class="btn btn-danger bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg px-4 py-2">Eliminar</a>
@@ -72,9 +72,13 @@
       <div>
         <dt class="text-gray-500">Autor</dt>
         <dd class="font-medium text-gray-900">
-          <a href="{% url 'perfil_publico' recurso.autor.pk %}" class="hover:text-blue-600">
-            {{ recurso.autor.nombre_visible }}
-          </a>
+          {% if recurso.autor %}
+            <a href="{% url 'perfil_publico' recurso.autor.pk %}" class="hover:text-blue-600">
+              {{ recurso.nombre_autor }}
+            </a>
+          {% else %}
+            {{ recurso.nombre_autor }}
+          {% endif %}
         </dd>
       </div>
       <div>
@@ -199,12 +203,12 @@
       </div>
     {% else %}
       <div class="mt-6">
-        {% include 'interactions/valoracion_widget.html' with promedio=recurso.promedio total_valoraciones=recurso.valoraciones.count %}
+        {% include 'interactions/valoracion_widget.html' with promedio_valoracion=promedio_valoracion total_valoraciones=total_valoraciones valoracion_usuario=valoracion_usuario usuario_ha_valorado=usuario_ha_valorado valoracion_form=valoracion_form %}
       </div>
     {% endif %}
 
     <div class="mt-4">
-      {% include 'interactions/favorito_boton.html' %}
+      {% include 'interactions/favorito_boton.html' with usuario_ha_favorito=usuario_ha_favorito %}
     </div>
 
     {% if user.is_authenticated %}
@@ -265,14 +269,14 @@
     {% endif %}
 
     <div class="mt-6 space-y-4">
-      {% include 'interactions/comentarios_lista.html' %}
-      {% include 'interactions/comentario_form.html' %}
+      {% include 'interactions/comentarios_lista.html' with comentarios=comentarios %}
+      {% include 'interactions/comentario_form.html' with comentario_form=comentario_form %}
     </div>
 
     <details class="mt-6 text-sm text-gray-500">
       <summary class="cursor-pointer hover:text-gray-700">Reportar recurso</summary>
       <div class="mt-3">
-        {% include 'interactions/reporte_form.html' %}
+        {% include 'interactions/reporte_form.html' with reporte_form=reporte_form %}
       </div>
     </details>
   {% else %}

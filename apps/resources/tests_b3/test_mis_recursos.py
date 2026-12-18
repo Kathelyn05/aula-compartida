@@ -32,6 +32,7 @@ class MisRecursosTests(TestCase):
             tipo=Recurso.Tipo.APUNTE,
             asignatura=self.asignatura,
             autor=autor,
+            estado=Recurso.Estado.APROBADO,
         )
         if fecha:
             Recurso.objects.filter(pk=recurso.pk).update(fecha_creacion=fecha)

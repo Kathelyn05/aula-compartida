@@ -29,6 +29,9 @@ class Comentario(models.Model):
         verbose_name = 'Comentario'
         verbose_name_plural = 'Comentarios'
         ordering = ['-fecha']
+        indexes = [
+            models.Index(fields=['recurso', 'activo', '-fecha']),
+        ]
 
 
 class Favorito(models.Model):
@@ -118,7 +121,7 @@ class Reporte(models.Model):
     recurso = models.ForeignKey('resources.Recurso', on_delete=models.CASCADE, related_name='reportes')
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='reportes')
     motivo = models.CharField(max_length=20, choices=Motivo.choices)
-    descripcion = models.TextField(blank=True)
+    descripcion = models.TextField(blank=True, max_length=1000)
     estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
     fecha = models.DateTimeField(auto_now_add=True)
 
@@ -126,3 +129,12 @@ class Reporte(models.Model):
         verbose_name = 'Reporte'
         verbose_name_plural = 'Reportes'
         ordering = ['-fecha']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['recurso', 'usuario', 'motivo'],
+                name='un_reporte_por_recurso_usuario_motivo',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['estado']),
+        ]

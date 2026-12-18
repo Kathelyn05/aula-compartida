@@ -1,10 +1,8 @@
-{% load interaction_tags %}
-{% datos_interacciones recurso as datos %}
 <section class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
   <h2 class="text-lg font-semibold text-gray-900 mb-4">Comentarios</h2>
 
   <div class="space-y-4">
-    {% for comentario in datos.comentarios %}
+    {% for comentario in comentarios %}
       {% if comentario.activo %}
         <article class="rounded-lg border border-gray-200 p-4">
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">

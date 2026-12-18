@@ -1,5 +1,3 @@
-{% load interaction_tags %}
-{% datos_interacciones recurso as datos %}
 <section class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
   <h2 class="text-lg font-semibold text-gray-900">Valoraciones</h2>
 
@@ -7,17 +5,17 @@
 
   <div class="mt-2 flex flex-wrap items-center gap-3">
     <span class="text-amber-400 tracking-widest" aria-hidden="true">
-      {% with promedio_entero=datos.promedio|floatformat:0 %}
+      {% with promedio_entero=promedio_valoracion|floatformat:0 %}
         {% for estrella in "12345" %}
           {% if estrella <= promedio_entero %}★{% else %}☆{% endif %}
         {% endfor %}
       {% endwith %}
     </span>
     <span class="text-sm font-medium text-gray-900">
-      {% if datos.promedio %}{{ datos.promedio|floatformat:1 }}{% else %}Sin valorar{% endif %}
+      {% if promedio_valoracion %}{{ promedio_valoracion|floatformat:1 }}{% else %}Sin valorar{% endif %}
     </span>
     <span class="text-sm text-gray-500">
-      {{ datos.total_valoraciones }} valoración{{ datos.total_valoraciones|pluralize:"es" }}
+      {{ total_valoraciones }} valoración{{ total_valoraciones|pluralize:"es" }}
     </span>
   </div>
 
@@ -25,16 +23,16 @@
     <form method="post" action="{% url 'interactions:valorar' recurso.id %}" class="mt-5 space-y-3 border-t border-gray-100 pt-5">
       {% csrf_token %}
 
-      <label for="{{ datos.valoracion_form.puntuacion.id_for_label }}" class="block text-sm font-medium text-gray-700">
-        Tu puntuación{% if datos.puntuacion_usuario %} (actual: {{ datos.puntuacion_usuario }}){% endif %}
+      <label for="{{ valoracion_form.puntuacion.id_for_label }}" class="block text-sm font-medium text-gray-700">
+        Tu puntuación{% if usuario_ha_valorado %} (actual: {{ valoracion_usuario.puntuacion }}){% endif %}
       </label>
-      {{ datos.valoracion_form.puntuacion }}
-      {% for error in datos.valoracion_form.puntuacion.errors %}
+      {{ valoracion_form.puntuacion }}
+      {% for error in valoracion_form.puntuacion.errors %}
         <p class="text-sm text-red-600">{{ error }}</p>
       {% endfor %}
 
       <button type="submit" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-4 py-2">
-        {% if datos.puntuacion_usuario %}Actualizar valoración{% else %}Valorar{% endif %}
+        {% if usuario_ha_valorado %}Actualizar valoración{% else %}Valorar{% endif %}
       </button>
     </form>
   {% else %}

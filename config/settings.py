@@ -15,6 +15,7 @@ from pathlib import Path
 
 import dj_database_url
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -161,7 +162,6 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 STORAGES = {
@@ -173,7 +173,21 @@ STORAGES = {
     },
 }
 
-if not DEBUG:
+USE_B2 = os.getenv('USE_B2', 'False') == 'True'
+
+if USE_B2:
+    variables_requeridas = [
+        'B2_ACCESS_KEY_ID',
+        'B2_SECRET_ACCESS_KEY',
+        'B2_BUCKET_NAME',
+        'B2_ENDPOINT_URL',
+        'B2_REGION_NAME',
+    ]
+    faltantes = [v for v in variables_requeridas if not os.getenv(v)]
+    if faltantes:
+        raise ImproperlyConfigured(
+            f'Faltan variables de entorno para B2: {", ".join(faltantes)}'
+        )
     AWS_ACCESS_KEY_ID = os.getenv('B2_ACCESS_KEY_ID')
     AWS_SECRET_ACCESS_KEY = os.getenv('B2_SECRET_ACCESS_KEY')
     AWS_STORAGE_BUCKET_NAME = os.getenv('B2_BUCKET_NAME')
@@ -186,6 +200,8 @@ if not DEBUG:
     STORAGES['default'] = {
         'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
     }
+else:
+    MEDIA_URL = '/media/'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

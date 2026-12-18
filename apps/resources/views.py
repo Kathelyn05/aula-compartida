@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, F, Q
+from django.db.models import Avg, Count, F, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -13,9 +13,19 @@ from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from apps.academic.models import Asignatura, Carrera
+from apps.interactions.forms import ComentarioForm, ReporteForm, ValoracionForm
+from apps.interactions.models import Comentario, Favorito, Valoracion
 
 from .forms import RecursoForm, SolicitudForm, calcular_hash_sha256
 from .models import Archivo, Recurso, Solicitud
+
+
+def _puede_gestionar_recurso(user, recurso):
+    if not user.is_authenticated:
+        return False
+    if recurso.autor_id is None:
+        return user.es_moderador
+    return recurso.autor_id == user.pk
 
 
 def recursos_visibles_para(user):
@@ -262,7 +272,7 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
 
     def get_object(self, queryset=None):
         recurso = super().get_object(queryset)
-        if recurso.autor_id != self.request.user.pk:
+        if not _puede_gestionar_recurso(self.request.user, recurso):
             raise PermissionDenied
         self.estado_anterior = recurso.estado
         self.titulo_anterior = recurso.titulo
@@ -368,11 +378,9 @@ class RecursoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
 
     def test_func(self):
         recurso = self.get_object()
-        return self.request.user == recurso.autor
+        return _puede_gestionar_recurso(self.request.user, recurso)
 
     def form_valid(self, form):
-        for archivo in self.object.archivos.all():
-            archivo.archivo.delete(save=False)
         messages.success(self.request, 'Recurso eliminado')
         return super().form_valid(form)
 
@@ -393,7 +401,10 @@ class RecursoDetailView(DetailView):
                 'avalado_por',
             )
             .prefetch_related('archivos', 'etiquetas')
-            .annotate(promedio=Avg('valoraciones__puntuacion'))
+            .annotate(
+                promedio=Avg('valoraciones__puntuacion'),
+                total_valoraciones=Count('valoraciones'),
+            )
         )
 
     def get(self, request, *args, **kwargs):
@@ -404,7 +415,9 @@ class RecursoDetailView(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        archivos = list(context['recurso'].archivos.all())
+        recurso = context['recurso']
+        usuario = self.request.user
+        archivos = list(recurso.archivos.all())
         context['archivo_vigente'] = next(
             (archivo for archivo in archivos if archivo.es_vigente),
             None,
@@ -415,9 +428,49 @@ class RecursoDetailView(DetailView):
             reverse=True,
         )
         context['colecciones_usuario'] = (
-            self.request.user.colecciones.all()
-            if self.request.user.is_authenticated
+            usuario.colecciones.all()
+            if usuario.is_authenticated
             else []
+        )
+        context['promedio_valoracion'] = recurso.promedio
+        context['total_valoraciones'] = recurso.total_valoraciones
+
+        if usuario.is_authenticated:
+            valoracion_usuario = (
+                Valoracion.objects
+                .filter(recurso=recurso, usuario=usuario)
+                .first()
+            )
+            context['valoracion_usuario'] = valoracion_usuario
+            context['usuario_ha_valorado'] = valoracion_usuario is not None
+            context['usuario_ha_favorito'] = Favorito.objects.filter(
+                recurso=recurso,
+                usuario=usuario,
+            ).exists()
+            context['valoracion_form'] = ValoracionForm(
+                initial={
+                    'puntuacion': (
+                        valoracion_usuario.puntuacion
+                        if valoracion_usuario is not None
+                        else None
+                    )
+                }
+            )
+            context['comentario_form'] = ComentarioForm()
+            context['reporte_form'] = ReporteForm()
+        else:
+            context['valoracion_usuario'] = None
+            context['usuario_ha_valorado'] = False
+            context['usuario_ha_favorito'] = False
+            context['valoracion_form'] = None
+            context['comentario_form'] = None
+            context['reporte_form'] = None
+
+        context['comentarios'] = list(
+            Comentario.objects
+            .filter(recurso=recurso, activo=True)
+            .select_related('usuario')
+            .order_by('-fecha')
         )
         return context
 

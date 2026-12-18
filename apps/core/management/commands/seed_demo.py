@@ -1,13 +1,69 @@
+import hashlib
+
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.academic.models import AnoAcademico, Asignatura, Carrera, Universidad
-from apps.resources.models import Recurso
+from apps.resources.models import Archivo, Recurso
 
 UNIVERSIDAD_NOMBRE = 'Universidad Central "Marta Abreu" de Las Villas'
 UNIVERSIDAD_SIGLAS = 'UCLV'
 DEMO_PREFIX = '[Demo] '
+DEMO_EMAIL = 'demo@aulacompartida.com'
+
+
+def _escapar_texto_pdf(texto):
+    return (
+        texto
+        .replace('\\', '\\\\')
+        .replace('(', '\\(')
+        .replace(')', '\\)')
+    )
+
+
+def _crear_pdf_demo(titulo):
+    texto = _escapar_texto_pdf(f'AulaCompartida - {titulo}')
+    contenido = f'BT /F1 12 Tf 72 720 Td ({texto}) Tj ET'.encode(
+        'latin-1',
+        errors='replace',
+    )
+    objetos = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        (
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+            b'/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>'
+        ),
+        (
+            b'<< /Length '
+            + str(len(contenido)).encode('ascii')
+            + b' >>\nstream\n'
+            + contenido
+            + b'\nendstream'
+        ),
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ]
+    salida = bytearray(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
+    offsets = [0]
+    for numero, objeto in enumerate(objetos, start=1):
+        offsets.append(len(salida))
+        salida.extend(f'{numero} 0 obj\n'.encode('ascii'))
+        salida.extend(objeto)
+        salida.extend(b'\nendobj\n')
+    inicio_xref = len(salida)
+    salida.extend(f'xref\n0 {len(objetos) + 1}\n'.encode('ascii'))
+    salida.extend(b'0000000000 65535 f \n')
+    for offset in offsets[1:]:
+        salida.extend(f'{offset:010d} 00000 n \n'.encode('ascii'))
+    salida.extend(
+        (
+            f'trailer\n<< /Size {len(objetos) + 1} /Root 1 0 R >>\n'
+            f'startxref\n{inicio_xref}\n%%EOF\n'
+        ).encode('ascii')
+    )
+    return bytes(salida)
 
 CARRERAS = [
     # Facultad de Ciencias Agropecuarias
@@ -727,21 +783,7 @@ class Command(BaseCommand):
                                 f'({codigo}, {numero}º año)'
                             )
 
-            usuario = (
-                get_user_model()
-                .objects
-                .filter(is_superuser=True)
-                .order_by('pk')
-                .first()
-            )
-            if usuario is None:
-                self.stdout.write(
-                    self.style.WARNING(
-                        'No hay superusuarios. Crea uno con createsuperuser.'
-                    )
-                )
-                self._print_summary(universidad)
-                return
+            usuario = self._obtener_usuario_demo()
 
             for datos in RECURSOS_DEMO:
                 asignatura = asignaturas[
@@ -766,7 +808,62 @@ class Command(BaseCommand):
                 else:
                     self.stdout.write(f'Ya existía recurso: {recurso.titulo}')
 
+                if not recurso.archivos.exists():
+                    self._crear_archivo_demo(recurso)
+                    self.stdout.write(
+                        self.style.SUCCESS(
+                            f'Creado archivo demo: {recurso.titulo}'
+                        )
+                    )
+                else:
+                    self.stdout.write(
+                        f'Ya existía archivo demo: {recurso.titulo}'
+                    )
+
             self._print_summary(universidad)
+
+    def _obtener_usuario_demo(self):
+        User = get_user_model()
+        usuario = (
+            User.objects
+            .filter(is_superuser=True)
+            .order_by('pk')
+            .first()
+        )
+        if usuario is not None:
+            return usuario
+
+        usuario, creado = User.objects.get_or_create(
+            email=DEMO_EMAIL,
+            defaults={
+                'username': 'demo',
+                'first_name': 'Usuario',
+                'last_name': 'Demo',
+                'rol': 'usuario',
+            },
+        )
+        if creado:
+            usuario.set_unusable_password()
+            usuario.save(update_fields=['password'])
+            self.stdout.write(
+                self.style.SUCCESS(f'Creado usuario demo: {DEMO_EMAIL}')
+            )
+        else:
+            self.stdout.write(f'Ya existía usuario demo: {DEMO_EMAIL}')
+        return usuario
+
+    def _crear_archivo_demo(self, recurso):
+        contenido = _crear_pdf_demo(recurso.titulo)
+        nombre = f'demo-recurso-{recurso.pk}.pdf'
+        Archivo.objects.create(
+            recurso=recurso,
+            archivo=ContentFile(contenido, name=nombre),
+            nombre_original=nombre,
+            tipo_mime='application/pdf',
+            tamano_bytes=len(contenido),
+            hash_sha256=hashlib.sha256(contenido).hexdigest(),
+            es_vigente=True,
+        )
 
     def _print_summary(self, universidad):
         carreras = Carrera.objects.filter(universidad=universidad).count()

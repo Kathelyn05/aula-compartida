@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db.models import Avg, F, Func, Value
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 from django.views.generic import ListView, TemplateView
@@ -11,6 +12,10 @@ from apps.academic.models import AnoAcademico, Asignatura, Carrera
 from apps.resources.models import Etiqueta, Recurso
 
 from .models import Notificacion
+
+
+def healthz(request):
+    return JsonResponse({'status': 'ok'})
 
 
 def _unaccent(expression):
@@ -138,7 +143,11 @@ class RecursoListView(ListView):
             if orden == 'antiguos':
                 return qs.order_by('-rank', 'fecha_creacion')
             if orden == 'valorados':
-                return qs.order_by('-rank', '-promedio', '-fecha_creacion')
+                return qs.order_by(
+                    '-rank',
+                    F('promedio').desc(nulls_last=True),
+                    '-fecha_creacion',
+                )
             if orden == 'descargados':
                 return qs.order_by('-rank', '-contador_descargas', '-fecha_creacion')
             return qs.order_by('-rank', '-fecha_creacion')
@@ -146,7 +155,10 @@ class RecursoListView(ListView):
         if orden == 'antiguos':
             qs = qs.order_by('fecha_creacion')
         elif orden == 'valorados':
-            qs = qs.order_by('-promedio', '-fecha_creacion')
+            qs = qs.order_by(
+                F('promedio').desc(nulls_last=True),
+                '-fecha_creacion',
+            )
         elif orden == 'descargados':
             qs = qs.order_by('-contador_descargas', '-fecha_creacion')
         else:
