@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ coleccion.nombre }} — AulaCompartida{% endblock %}
+
+{% block content %}
+<section class="max-w-6xl mx-auto px-4 md:px-6 py-8">
+  <div class="mb-6 flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="inline-block text-xs font-medium px-2 py-1 rounded-full {% if coleccion.publica %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %}">
+          {% if coleccion.publica %}Pública{% else %}Privada{% endif %}
+        </span>
+        {% if es_dueno %}
+          <span class="text-xs text-gray-500">Tu colección</span>
+        {% endif %}
+      </div>
+      <h1 class="text-2xl md:text-3xl font-bold text-gray-900 break-words">{{ coleccion.nombre }}</h1>
+      <p class="text-gray-700 mt-2 break-words">{{ coleccion.descripcion|default:"Sin descripción." }}</p>
+      <p class="text-sm text-gray-500 mt-2">
+        Por
+        <a href="{% url 'perfil_publico' coleccion.usuario.pk %}" class="font-medium text-gray-700 hover:text-blue-600">
+          {{ coleccion.usuario.nombre_visible }}
+        </a>
+        · {{ coleccion.fecha|date:"d M Y" }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" id="compartir-coleccion" data-url="{{ request.build_absolute_uri }}"
+              class="rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
+        Compartir
+      </button>
+      {% if es_dueno %}
+        <a href="{% url 'interactions:coleccion_editar' coleccion.pk %}"
+           class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+          Editar
+        </a>
+        <a href="{% url 'interactions:coleccion_borrar' coleccion.pk %}"
+           class="rounded-lg bg-red-600 hover:bg-red-700 px-4 py-2 text-sm font-medium text-white">
+          Borrar
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <p id="compartir-estado" aria-live="polite" class="mb-4 text-sm text-green-700"></p>
+
+  {% if elementos %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {% for elemento in elementos %}
+        <div class="flex flex-col gap-2">
+          {% include 'partials/recurso_card.html' with recurso=elemento.recurso %}
+          {% if es_dueno %}
+            <form method="post" action="{% url 'interactions:quitar_de_coleccion' coleccion.pk elemento.recurso_id %}">
+              {% csrf_token %}
+              <button type="submit"
+                      class="w-full rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-100">
+                Quitar de la colección
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="bg-white rounded-xl border border-dashed border-gray-300 p-8 sm:p-12 text-center">
+      <p class="text-gray-600">Esta colección aún no tiene recursos.</p>
+    </div>
+  {% endif %}
+
+  <div class="mt-6">
+    <a href="{% url 'core:search' %}" class="text-blue-600 hover:text-blue-800">← Explorar recursos</a>
+  </div>
+</section>
+
+<script>
+  (function () {
+    var boton = document.getElementById('compartir-coleccion');
+    var estado = document.getElementById('compartir-estado');
+    if (!boton) return;
+    boton.addEventListener('click', function () {
+      var url = boton.getAttribute('data-url') || window.location.href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          if (estado) estado.textContent = 'Enlace copiado al portapapeles.';
+        }).catch(function () {
+          if (estado) estado.textContent = 'Copia este enlace: ' + url;
+        });
+      } else {
+        if (estado) estado.textContent = 'Copia este enlace: ' + url;
+      }
+    });
+  })();
+</script>
+{% endblock %}

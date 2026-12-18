@@ -3,7 +3,7 @@ from django.contrib.admin.actions import delete_selected
 from django.db.models import Count
 from django.utils.translation import ngettext
 
-from .models import Archivo, Recurso
+from .models import Archivo, Etiqueta, Recurso, Solicitud
 
 
 class ArchivoInline(admin.TabularInline):
@@ -14,10 +14,10 @@ class ArchivoInline(admin.TabularInline):
 
 @admin.register(Recurso)
 class RecursoAdmin(admin.ModelAdmin):
-    list_display = ('titulo', 'asignatura', 'autor', 'estado', 'contador_descargas', 'fecha_creacion')
+    list_display = ('titulo', 'asignatura', 'autor', 'avalado_por', 'estado', 'contador_descargas', 'fecha_creacion')
     list_filter = ('estado', 'tipo', 'asignatura', 'fecha_creacion')
     search_fields = ('titulo', 'descripcion')
-    list_select_related = ('asignatura', 'autor')
+    list_select_related = ('asignatura', 'autor', 'avalado_por')
     inlines = [ArchivoInline]
 
     @admin.action(description='Aprobar seleccionados')
@@ -65,6 +65,19 @@ class RecursoAdmin(admin.ModelAdmin):
         rechazar_seleccionados,
         retirar_seleccionados,
     )
+
+
+@admin.register(Etiqueta)
+class EtiquetaAdmin(admin.ModelAdmin):
+    list_display = ('nombre', 'slug')
+    prepopulated_fields = {'slug': ('nombre',)}
+
+
+@admin.register(Solicitud)
+class SolicitudAdmin(admin.ModelAdmin):
+    list_display = ('titulo', 'asignatura', 'usuario', 'estado', 'fecha')
+    list_filter = ('estado', 'asignatura')
+    search_fields = ('titulo', 'descripcion', 'usuario__email')
 
 
 @admin.register(Archivo)

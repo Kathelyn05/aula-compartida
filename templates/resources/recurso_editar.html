@@ -39,6 +39,20 @@
       {% for error in form.asignatura.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
     </div>
 
+    <div>
+      <label for="{{ form.curso_academico.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Curso académico</label>
+      {{ form.curso_academico }}
+      <p class="mt-1 text-xs text-gray-500">{{ form.curso_academico.help_text }}</p>
+      {% for error in form.curso_academico.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div>
+      <label for="{{ form.etiquetas.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Etiquetas</label>
+      {{ form.etiquetas }}
+      <p class="mt-1 text-xs text-gray-500">Opcional. Mantén pulsada Ctrl (Cmd en Mac) para seleccionar varias.</p>
+      {% for error in form.etiquetas.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}
+    </div>
+
     <div id="url-externa-field">
       <label for="{{ form.url_externa.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Enlace de la videoclase</label>
       {{ form.url_externa }}

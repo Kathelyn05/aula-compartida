@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ perfil_usuario.nombre_visible }} — AulaCompartida{% endblock %}
+
+{% block content %}
+<section class="mx-auto max-w-6xl px-4 py-8 md:px-6">
+  <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-blue-600 text-3xl font-bold text-white">
+        {{ perfil_usuario.nombre_visible|first|upper }}
+      </div>
+
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-2xl font-bold text-gray-900 break-words md:text-3xl">
+            {{ perfil_usuario.nombre_visible }}
+          </h1>
+          {% if perfil_usuario.es_administrador %}
+            <span class="inline-block rounded-full bg-purple-100 px-2.5 py-1 text-xs font-medium text-purple-700">
+              Administrador
+            </span>
+          {% elif perfil_usuario.es_moderador %}
+            <span class="inline-block rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-700">
+              Moderador
+            </span>
+          {% endif %}
+        </div>
+        <p class="mt-1 text-sm text-gray-500">
+          Miembro desde {{ perfil_usuario.date_joined|date:"d/m/Y" }}
+        </p>
+        {% if request.user == perfil_usuario %}
+          <a href="{% url 'profile_update' %}" class="mt-2 inline-block text-sm font-medium text-blue-600 hover:text-blue-800">
+            Editar perfil
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <dl class="mt-6 grid grid-cols-1 gap-3 border-t border-gray-100 pt-5 sm:grid-cols-3">
+      <div class="rounded-lg bg-gray-50 px-4 py-3">
+        <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Recursos aprobados</dt>
+        <dd class="mt-1 text-2xl font-bold text-gray-900">{{ total_recursos }}</dd>
+      </div>
+      <div class="rounded-lg bg-gray-50 px-4 py-3">
+        <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Descargas</dt>
+        <dd class="mt-1 text-2xl font-bold text-gray-900">{{ total_descargas }}</dd>
+      </div>
+      <div class="rounded-lg bg-gray-50 px-4 py-3">
+        <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Promedio</dt>
+        <dd class="mt-1 text-2xl font-bold text-gray-900">
+          {% if promedio_valoraciones %}
+            ★ {{ promedio_valoraciones|floatformat:1 }}
+          {% else %}
+            <span class="text-base font-medium text-gray-500">Sin valoraciones</span>
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+  </div>
+
+  <section class="mt-8">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-xl font-bold text-gray-900 md:text-2xl">Recursos aprobados</h2>
+      {% if total_recursos > 10 %}
+        <span class="text-sm text-gray-500">Mostrando los 10 más recientes</span>
+      {% endif %}
+    </div>
+
+    {% if recursos_aprobados %}
+      <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {% for recurso in recursos_aprobados %}
+          {% include 'partials/recurso_card.html' with recurso=recurso %}
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
+        <p class="text-gray-500">Este usuario todavía no tiene recursos aprobados.</p>
+      </div>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

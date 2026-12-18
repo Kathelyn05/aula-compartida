@@ -5,7 +5,7 @@ from django import forms
 
 from apps.academic.models import Asignatura, Carrera
 
-from .models import Archivo, Recurso
+from .models import Archivo, Etiqueta, Recurso, Solicitud
 
 ALLOWED_EXTENSIONS = {'.pdf', '.doc', '.docx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png'}
 MAX_FILE_SIZE = 20 * 1024 * 1024
@@ -24,6 +24,40 @@ def calcular_hash_sha256(uploaded_file):
     return sha.hexdigest()
 
 
+class SolicitudForm(forms.ModelForm):
+    titulo = forms.CharField(
+        label='Título',
+        max_length=200,
+        widget=forms.TextInput(attrs={'class': INPUT_CLASS}),
+        error_messages={'required': 'Escribe un título para la solicitud.'},
+    )
+    descripcion = forms.CharField(
+        label='Descripción',
+        widget=forms.Textarea(attrs={'class': INPUT_CLASS, 'rows': 4}),
+        error_messages={'required': 'Describe qué material estás buscando.'},
+    )
+    asignatura = forms.ModelChoiceField(
+        label='Asignatura',
+        queryset=Asignatura.objects.none(),
+        empty_label='Selecciona una asignatura',
+        widget=forms.Select(attrs={'class': INPUT_CLASS}),
+        error_messages={'required': 'Selecciona una asignatura.'},
+    )
+
+    class Meta:
+        model = Solicitud
+        fields = ['titulo', 'descripcion', 'asignatura']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['asignatura'].queryset = (
+            Asignatura.objects
+            .filter(activa=True)
+            .select_related('ano', 'ano__carrera')
+            .order_by('ano__carrera__nombre', 'ano__numero', 'nombre')
+        )
+
+
 class RecursoForm(forms.ModelForm):
     archivo = forms.FileField(label='Archivo', required=True)
     carrera = forms.CharField(
@@ -35,15 +69,31 @@ class RecursoForm(forms.ModelForm):
         label='Confirmo que quiero publicar un archivo duplicado',
         required=False,
     )
+    etiquetas = forms.ModelMultipleChoiceField(
+        label='Etiquetas',
+        queryset=Etiqueta.objects.all(),
+        required=False,
+        widget=forms.SelectMultiple(attrs={'class': INPUT_CLASS, 'size': 4}),
+    )
 
     class Meta:
         model = Recurso
-        fields = ['titulo', 'descripcion', 'tipo', 'asignatura', 'url_externa']
+        fields = [
+            'titulo',
+            'descripcion',
+            'tipo',
+            'asignatura',
+            'curso_academico',
+            'url_externa',
+        ]
         widgets = {
             'titulo': forms.TextInput(attrs={'class': INPUT_CLASS}),
             'descripcion': forms.Textarea(attrs={'class': INPUT_CLASS, 'rows': 4}),
             'tipo': forms.Select(attrs={'class': INPUT_CLASS}),
             'asignatura': forms.Select(attrs={'class': INPUT_CLASS}),
+            'curso_academico': forms.TextInput(
+                attrs={'class': INPUT_CLASS, 'placeholder': 'Ej: 2024-2025'}
+            ),
             'url_externa': forms.URLInput(
                 attrs={
                     'class': INPUT_CLASS,
@@ -63,6 +113,8 @@ class RecursoForm(forms.ModelForm):
         self.fields['asignatura'].queryset = Asignatura.objects.filter(activa=True).select_related(
             'ano', 'ano__carrera'
         ).order_by('ano__carrera__nombre', 'ano__numero', 'nombre')
+        if self.instance and self.instance.pk and not self.is_bound:
+            self.fields['etiquetas'].initial = self.instance.etiquetas.all()
         self.fields['carrera'].widget.choices = [('', 'Selecciona una carrera')] + [
             (str(c.pk), c.nombre)
             for c in Carrera.objects.filter(activa=True).order_by('nombre')
@@ -110,6 +162,8 @@ class RecursoForm(forms.ModelForm):
                 'tipo',
                 'carrera',
                 'asignatura',
+                'curso_academico',
+                'etiquetas',
                 'url_externa',
                 'archivo',
                 'confirmar_duplicado',

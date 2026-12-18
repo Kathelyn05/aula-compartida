@@ -20,7 +20,21 @@
     </div>
 
     <h1 class="text-xl sm:text-2xl font-bold text-gray-900 mb-2 break-words">{{ recurso.titulo }}</h1>
+    {% if recurso.avalado_por %}
+      <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-800">
+        ✓ Avalado por el profesor {{ recurso.avalado_por.nombre_visible }}
+      </div>
+    {% endif %}
     <p class="text-gray-700 mb-4 break-words">{{ recurso.descripcion|default:"Sin descripción." }}</p>
+
+    {% if user.is_authenticated and user.es_profesor and not recurso.avalado_por %}
+      <form method="post" action="{% url 'resources:avalar_recurso' recurso.pk %}" class="mb-4">
+        {% csrf_token %}
+        <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg px-4 py-2 text-sm">
+          Avalar este recurso
+        </button>
+      </form>
+    {% endif %}
 
     {% if user == recurso.autor and recurso.estado == 'pendiente' %}
       <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800">
@@ -57,12 +71,22 @@
       </div>
       <div>
         <dt class="text-gray-500">Autor</dt>
-        <dd class="font-medium text-gray-900">{{ recurso.autor.nombre_visible }}</dd>
+        <dd class="font-medium text-gray-900">
+          <a href="{% url 'perfil_publico' recurso.autor.pk %}" class="hover:text-blue-600">
+            {{ recurso.autor.nombre_visible }}
+          </a>
+        </dd>
       </div>
       <div>
         <dt class="text-gray-500">Descargas</dt>
         <dd class="font-medium text-gray-900">{{ recurso.contador_descargas }}</dd>
       </div>
+      {% if recurso.curso_academico %}
+        <div>
+          <dt class="text-gray-500">Curso académico</dt>
+          <dd class="font-medium text-gray-900">{{ recurso.curso_academico }}</dd>
+        </div>
+      {% endif %}
       <div>
         <dt class="text-gray-500">Valoración</dt>
         <dd class="font-medium text-gray-900">
@@ -70,6 +94,20 @@
         </dd>
       </div>
     </dl>
+
+    {% if recurso.etiquetas.all %}
+      <div class="mb-6">
+        <p class="text-sm text-gray-500 mb-2">Etiquetas</p>
+        <div class="flex flex-wrap gap-2">
+          {% for etiqueta in recurso.etiquetas.all %}
+            <a href="{% url 'core:search' %}?etiqueta={{ etiqueta.slug|urlencode }}"
+               class="bg-gray-100 text-gray-700 rounded-full px-2 py-0.5 text-xs hover:bg-gray-200">
+              {{ etiqueta.nombre }}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
 
     {% if recurso.url_externa %}
       <div class="mb-6">
@@ -101,6 +139,24 @@
               Descargar
             </a>
           </div>
+
+          {% if archivo_vigente.es_imagen or archivo_vigente.es_pdf %}
+            <details class="mt-3">
+              <summary class="cursor-pointer text-sm font-medium text-blue-700 hover:text-blue-900">Vista previa</summary>
+              {% if archivo_vigente.es_imagen %}
+                <img src="{{ archivo_vigente.archivo.url }}"
+                     alt="Vista previa de {{ archivo_vigente.nombre_original }}"
+                     class="mt-2 max-w-full rounded-lg">
+              {% elif archivo_vigente.es_pdf %}
+                <embed type="application/pdf"
+                       src="{{ archivo_vigente.archivo.url }}"
+                       class="mt-2 w-full h-64 sm:h-96 rounded-lg">
+                <p class="mt-2 text-xs text-gray-500">
+                  Si la vista previa no carga, descarga el archivo para verlo.
+                </p>
+              {% endif %}
+            </details>
+          {% endif %}
         </div>
       {% elif not archivos_anteriores %}
         <p class="text-gray-500">No hay archivos disponibles.</p>
@@ -150,6 +206,63 @@
     <div class="mt-4">
       {% include 'interactions/favorito_boton.html' %}
     </div>
+
+    {% if user.is_authenticated %}
+      <div id="add-to-collection" class="relative mt-4">
+        <button type="button" id="btn-anadir-coleccion" aria-expanded="false" aria-controls="panel-anadir-coleccion"
+                class="w-full sm:w-auto rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
+          Añadir a colección
+        </button>
+        <div id="panel-anadir-coleccion" class="hidden mt-2 w-full sm:w-80 rounded-lg border border-gray-200 bg-white p-3 shadow-lg">
+          {% if colecciones_usuario %}
+            <p class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Elige una colección</p>
+            <div class="space-y-1 max-h-56 overflow-y-auto">
+              {% for coleccion in colecciones_usuario %}
+                <form method="post" action="{% url 'interactions:agregar_a_coleccion' coleccion.pk recurso.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.path }}">
+                  <button type="submit" class="w-full rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700">
+                    {{ coleccion.nombre }}
+                  </button>
+                </form>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="mb-2 text-sm text-gray-500">Todavía no tienes colecciones.</p>
+          {% endif %}
+          <div class="mt-3 border-t border-gray-100 pt-2">
+            <a href="{% url 'interactions:coleccion_create' %}"
+               class="block rounded-md px-3 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50">
+              Crear nueva
+            </a>
+          </div>
+        </div>
+      </div>
+      <script>
+        (function () {
+          var boton = document.getElementById('btn-anadir-coleccion');
+          var panel = document.getElementById('panel-anadir-coleccion');
+          if (!boton || !panel) return;
+          boton.addEventListener('click', function () {
+            var oculto = panel.classList.toggle('hidden');
+            boton.setAttribute('aria-expanded', String(!oculto));
+          });
+          document.addEventListener('click', function (event) {
+            if (!panel.classList.contains('hidden') && !event.target.closest('#add-to-collection')) {
+              panel.classList.add('hidden');
+              boton.setAttribute('aria-expanded', 'false');
+            }
+          });
+          document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !panel.classList.contains('hidden')) {
+              panel.classList.add('hidden');
+              boton.setAttribute('aria-expanded', 'false');
+              boton.focus();
+            }
+          });
+        })();
+      </script>
+    {% endif %}
 
     <div class="mt-6 space-y-4">
       {% include 'interactions/comentarios_lista.html' %}

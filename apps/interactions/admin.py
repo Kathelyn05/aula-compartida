@@ -1,7 +1,20 @@
 from django.contrib import admin, messages
 from django.utils.text import Truncator
 
-from .models import Comentario, Favorito, Reporte, Valoracion
+from .models import Coleccion, ColeccionRecurso, Comentario, Favorito, Reporte, Valoracion
+
+
+class ColeccionRecursoInline(admin.TabularInline):
+    model = ColeccionRecurso
+    extra = 0
+
+
+@admin.register(Coleccion)
+class ColeccionAdmin(admin.ModelAdmin):
+    list_display = ('nombre', 'usuario', 'publica', 'fecha')
+    list_filter = ('publica', 'fecha')
+    search_fields = ('nombre', 'descripcion', 'usuario__email')
+    inlines = [ColeccionRecursoInline]
 
 
 @admin.register(Reporte)

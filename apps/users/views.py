@@ -1,9 +1,10 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Avg, Sum
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
-from django.views.generic import FormView, TemplateView, UpdateView
+from django.views.generic import DetailView, FormView, TemplateView, UpdateView
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -11,6 +12,9 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
+from apps.interactions.models import Valoracion
+from apps.resources.models import Recurso
 
 from .forms import ProfileForm, RegisterForm
 from .serializers import (
@@ -25,6 +29,42 @@ User = get_user_model()
 
 class DashboardView(LoginRequiredMixin, TemplateView):
     template_name = "dashboard.html"
+
+
+class PerfilPublicoView(DetailView):
+    model = User
+    template_name = 'registration/perfil_publico.html'
+    context_object_name = 'perfil_usuario'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        perfil = self.object
+        recursos = (
+            Recurso.objects
+            .filter(autor=perfil, estado=Recurso.Estado.APROBADO)
+            .select_related(
+                'asignatura',
+                'asignatura__ano',
+                'asignatura__ano__carrera',
+                'autor',
+            )
+            .annotate(promedio=Avg('valoraciones__puntuacion'))
+            .order_by('-fecha_creacion')
+        )
+        context['recursos_aprobados'] = recursos[:10]
+        context['total_recursos'] = recursos.count()
+        context['total_descargas'] = (
+            recursos.aggregate(total=Sum('contador_descargas'))['total'] or 0
+        )
+        context['promedio_valoraciones'] = (
+            Valoracion.objects
+            .filter(
+                recurso__autor=perfil,
+                recurso__estado=Recurso.Estado.APROBADO,
+            )
+            .aggregate(promedio=Avg('puntuacion'))['promedio']
+        )
+        return context
 
 
 class ProfileUpdateView(LoginRequiredMixin, UpdateView):

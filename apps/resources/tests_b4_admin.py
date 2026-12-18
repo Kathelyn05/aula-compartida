@@ -87,7 +87,7 @@ class B4AdminModeracionTests(TestCase):
 
         self.assertEqual(
             recurso_admin.list_display,
-            ('titulo', 'asignatura', 'autor', 'estado', 'contador_descargas', 'fecha_creacion'),
+            ('titulo', 'asignatura', 'autor', 'avalado_por', 'estado', 'contador_descargas', 'fecha_creacion'),
         )
         self.assertEqual(
             recurso_admin.list_filter,

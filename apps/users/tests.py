@@ -4,6 +4,10 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.academic.models import AnoAcademico, Asignatura, Carrera, Universidad
+from apps.interactions.models import Comentario, Valoracion
+from apps.resources.models import Recurso
+
 User = get_user_model()
 
 
@@ -211,4 +215,147 @@ class AuthAPITests(APITestCase):
         self.assertEqual(self.login().status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(
             self.login(password="NuevaClave456").status_code, status.HTTP_200_OK
+        )
+
+
+class PerfilPublicoTests(TestCase):
+    def setUp(self):
+        self.autor = User.objects.create_user(
+            email="autor.perfil@example.com",
+            username="autorperfil",
+            password="ClaveSegura123",
+            first_name="Ana",
+            last_name="Pérez",
+        )
+        self.otro = User.objects.create_user(
+            email="otro.perfil@example.com",
+            username="otroperfil",
+            password="ClaveSegura123",
+        )
+        self.moderador = User.objects.create_user(
+            email="moderador.perfil@example.com",
+            username="moderadorperfil",
+            password="ClaveSegura123",
+            rol=User.Rol.MODERADOR,
+        )
+        self.admin = User.objects.create_user(
+            email="admin.perfil@example.com",
+            username="adminperfil",
+            password="ClaveSegura123",
+            rol=User.Rol.ADMINISTRADOR,
+        )
+
+        universidad = Universidad.objects.create(nombre="Universidad Perfil", siglas="UP")
+        carrera = Carrera.objects.create(
+            universidad=universidad,
+            nombre="Carrera Perfil",
+            codigo="CP",
+        )
+        ano = AnoAcademico.objects.create(carrera=carrera, numero=1, nombre="1º año")
+        self.asignatura = Asignatura.objects.create(
+            ano=ano,
+            nombre="Asignatura Perfil",
+            codigo="AP",
+        )
+
+        self.recurso_aprobado = Recurso.objects.create(
+            titulo="Recurso público del autor",
+            descripcion="Material visible en el perfil.",
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=self.autor,
+            estado=Recurso.Estado.APROBADO,
+            contador_descargas=7,
+        )
+        self.recurso_pendiente = Recurso.objects.create(
+            titulo="Recurso pendiente oculto",
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=self.autor,
+            estado=Recurso.Estado.PENDIENTE,
+        )
+        Valoracion.objects.create(
+            recurso=self.recurso_aprobado,
+            usuario=self.otro,
+            puntuacion=4,
+        )
+        Valoracion.objects.create(
+            recurso=self.recurso_aprobado,
+            usuario=self.moderador,
+            puntuacion=5,
+        )
+        Comentario.objects.create(
+            recurso=self.recurso_aprobado,
+            usuario=self.otro,
+            texto="Comentario visible en el perfil.",
+        )
+
+    def test_perfil_publico_es_accesible_sin_login_y_muestra_reputacion(self):
+        response = self.client.get(
+            reverse("perfil_publico", args=[self.autor.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["perfil_usuario"], self.autor)
+        self.assertContains(response, "Ana Pérez")
+        self.assertContains(response, "Recurso público del autor")
+        self.assertNotContains(response, "Recurso pendiente oculto")
+        self.assertNotContains(response, self.autor.email)
+        self.assertEqual(response.context["total_recursos"], 1)
+        self.assertEqual(response.context["total_descargas"], 7)
+        self.assertAlmostEqual(response.context["promedio_valoraciones"], 4.5)
+        self.assertEqual(len(response.context["recursos_aprobados"]), 1)
+
+    def test_perfil_publico_muestra_badge_de_rol(self):
+        response_mod = self.client.get(
+            reverse("perfil_publico", args=[self.moderador.pk])
+        )
+        response_admin = self.client.get(
+            reverse("perfil_publico", args=[self.admin.pk])
+        )
+
+        self.assertContains(response_mod, "Moderador")
+        self.assertContains(response_admin, "Administrador")
+
+    def test_enlace_editar_perfil_solo_para_el_dueno(self):
+        url = reverse("perfil_publico", args=[self.autor.pk])
+        enlace_editar = reverse("profile_update")
+
+        response_anonimo = self.client.get(url)
+        html_anonimo = response_anonimo.content.decode()
+        self.assertNotIn(enlace_editar, html_anonimo.split("<main", 1)[1])
+
+        self.client.force_login(self.autor)
+        response_dueno = self.client.get(url)
+        html_dueno = response_dueno.content.decode()
+        self.assertIn(enlace_editar, html_dueno.split("<main", 1)[1])
+
+        self.client.force_login(self.otro)
+        response_otro = self.client.get(url)
+        html_otro = response_otro.content.decode()
+        self.assertNotIn(enlace_editar, html_otro.split("<main", 1)[1])
+
+    def test_detalle_y_comentarios_enlazan_al_perfil_publico(self):
+        response = self.client.get(
+            reverse("resources:recurso_detalle", args=[self.recurso_aprobado.pk])
+        )
+
+        self.assertContains(
+            response,
+            reverse("perfil_publico", args=[self.autor.pk]),
+        )
+        self.assertContains(
+            response,
+            reverse("perfil_publico", args=[self.otro.pk]),
+        )
+
+    def test_dashboard_enlaza_al_perfil_publico_del_usuario(self):
+        self.client.force_login(self.autor)
+
+        response = self.client.get(reverse("perfil"))
+
+        self.assertContains(response, "Ver mi perfil público")
+        self.assertContains(
+            response,
+            reverse("perfil_publico", args=[self.autor.pk]),
         )

@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block title %}Mis colecciones — AulaCompartida{% endblock %}
+
+{% block content %}
+<section class="max-w-6xl mx-auto px-4 md:px-6 py-8">
+  <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Mis colecciones</h1>
+      <p class="text-gray-600 mt-1">Agrupa recursos temáticos y compártelos con quien quieras.</p>
+    </div>
+    <a href="{% url 'interactions:coleccion_create' %}"
+       class="inline-block text-center rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2.5">
+      Nueva colección
+    </a>
+  </div>
+
+  {% if colecciones %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {% for coleccion in colecciones %}
+        <article class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex flex-col gap-3 hover:shadow-md transition">
+          <div class="flex items-start justify-between gap-2">
+            <span class="inline-block text-xs font-medium px-2 py-1 rounded-full {% if coleccion.publica %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %}">
+              {% if coleccion.publica %}Pública{% else %}Privada{% endif %}
+            </span>
+            <span class="text-xs text-gray-500">{{ coleccion.fecha|date:"d M Y" }}</span>
+          </div>
+
+          <h2 class="text-lg font-semibold text-gray-900 leading-tight break-words">
+            <a href="{% url 'interactions:coleccion_detalle' coleccion.pk %}" class="hover:text-blue-700">
+              {{ coleccion.nombre }}
+            </a>
+          </h2>
+
+          <p class="text-sm text-gray-600 line-clamp-2 break-words">
+            {{ coleccion.descripcion|default:"Sin descripción." }}
+          </p>
+
+          <p class="text-sm text-gray-500">
+            {{ coleccion.recursos.all|length }} recurso{{ coleccion.recursos.all|length|pluralize }}
+          </p>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-auto border-t border-gray-100">
+            <a href="{% url 'interactions:coleccion_detalle' coleccion.pk %}"
+               class="text-sm font-medium text-blue-600 hover:text-blue-800">
+              Ver colección →
+            </a>
+            <a href="{% url 'interactions:coleccion_editar' coleccion.pk %}"
+               class="text-sm font-medium text-gray-600 hover:text-gray-900">
+              Editar
+            </a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="bg-white rounded-xl border border-dashed border-gray-300 p-8 sm:p-12 text-center">
+      <p class="text-gray-600 mb-4">Aún no tienes colecciones. Crea una para agrupar tus recursos favoritos.</p>
+      <a href="{% url 'interactions:coleccion_create' %}"
+         class="inline-block rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700">
+        Crear mi primera colección
+      </a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

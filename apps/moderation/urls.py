@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    EstadisticasView,
     ModerationDashboardView,
     aprobar_recurso,
     mantener_comentario,
@@ -14,6 +15,7 @@ app_name = 'moderation'
 
 urlpatterns = [
     path('', ModerationDashboardView.as_view(), name='dashboard'),
+    path('estadisticas/', EstadisticasView.as_view(), name='estadisticas'),
     path('recurso/<int:pk>/aprobar/', aprobar_recurso, name='aprobar'),
     path('recurso/<int:pk>/rechazar/', rechazar_recurso, name='rechazar'),
     path('recurso/<int:pk>/retirar/', retirar_recurso, name='retirar'),

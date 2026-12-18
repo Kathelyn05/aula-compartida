@@ -4,9 +4,15 @@
 
 {% block content %}
 <section class="max-w-6xl mx-auto px-4 md:px-6 py-8">
-  <div class="mb-6">
-    <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Panel de moderación</h1>
-    <p class="text-gray-600 mt-1">Revisa recursos pendientes y reportes de la comunidad.</p>
+  <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Panel de moderación</h1>
+      <p class="text-gray-600 mt-1">Revisa recursos pendientes y reportes de la comunidad.</p>
+    </div>
+    <a href="{% url 'moderation:estadisticas' %}"
+       class="inline-block rounded-lg border border-blue-600 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
+      Ver estadísticas
+    </a>
   </div>
 
   {% if not recursos_pendientes and not reportes_abiertos and not comentarios_reportados %}

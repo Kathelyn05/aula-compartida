@@ -207,3 +207,199 @@ class ModeracionTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+
+class EstadisticasModeracionTests(TestCase):
+    def setUp(self):
+        self.usuario = User.objects.create_user(
+            email='usuario.estadisticas@example.com',
+            username='usuarioestadisticas',
+            password='ClaveSegura123',
+        )
+        self.moderador = User.objects.create_user(
+            email='moderador.estadisticas@example.com',
+            username='moderadorestadisticas',
+            password='ClaveSegura123',
+            rol=User.Rol.MODERADOR,
+        )
+        self.inactivo = User.objects.create_user(
+            email='inactivo.estadisticas@example.com',
+            username='inactivoestadisticas',
+            password='ClaveSegura123',
+            is_active=False,
+        )
+
+        universidad = Universidad.objects.create(
+            nombre='Universidad Estadísticas',
+            siglas='UE',
+        )
+        carrera = Carrera.objects.create(
+            universidad=universidad,
+            nombre='Carrera Estadísticas',
+            codigo='CE',
+        )
+        ano = AnoAcademico.objects.create(
+            carrera=carrera,
+            numero=1,
+            nombre='1º año',
+        )
+        self.asignatura = Asignatura.objects.create(
+            ano=ano,
+            nombre='Asignatura con recursos',
+            codigo='ACR',
+        )
+        self.asignatura_vacia = Asignatura.objects.create(
+            ano=ano,
+            nombre='Asignatura vacía',
+            codigo='AVA',
+        )
+        self.asignatura_inactiva = Asignatura.objects.create(
+            ano=ano,
+            nombre='Asignatura inactiva vacía',
+            codigo='AIN',
+            activa=False,
+        )
+
+        self.aprobado_uno = Recurso.objects.create(
+            titulo='Recurso más descargado',
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=self.usuario,
+            estado=Recurso.Estado.APROBADO,
+            contador_descargas=10,
+        )
+        self.aprobado_dos = Recurso.objects.create(
+            titulo='Recurso aprobado examen',
+            tipo=Recurso.Tipo.EXAMEN,
+            asignatura=self.asignatura,
+            autor=self.usuario,
+            estado=Recurso.Estado.APROBADO,
+            contador_descargas=4,
+        )
+        self.aprobado_tres = Recurso.objects.create(
+            titulo='Recurso aprobado segundo',
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=self.moderador,
+            estado=Recurso.Estado.APROBADO,
+            contador_descargas=7,
+        )
+        self.pendiente = Recurso.objects.create(
+            titulo='Recurso pendiente',
+            tipo=Recurso.Tipo.LIBRO,
+            asignatura=self.asignatura,
+            autor=self.usuario,
+            estado=Recurso.Estado.PENDIENTE,
+            contador_descargas=1,
+        )
+        self.rechazado = Recurso.objects.create(
+            titulo='Recurso rechazado',
+            tipo=Recurso.Tipo.APUNTE,
+            asignatura=self.asignatura,
+            autor=self.usuario,
+            estado=Recurso.Estado.RECHAZADO,
+        )
+        self.retirado = Recurso.objects.create(
+            titulo='Recurso retirado',
+            tipo=Recurso.Tipo.VIDEOCLASE,
+            asignatura=self.asignatura,
+            autor=self.usuario,
+            estado=Recurso.Estado.RETIRADO,
+        )
+
+        Reporte.objects.create(
+            recurso=self.aprobado_uno,
+            usuario=self.usuario,
+            motivo=Reporte.Motivo.INCORRECTO,
+        )
+        Reporte.objects.create(
+            recurso=self.aprobado_dos,
+            usuario=self.moderador,
+            motivo=Reporte.Motivo.INCORRECTO,
+        )
+        Reporte.objects.create(
+            recurso=self.aprobado_uno,
+            usuario=self.usuario,
+            motivo=Reporte.Motivo.DUPLICADO,
+        )
+
+    def test_anonimo_es_redirigido_al_login(self):
+        response = self.client.get(reverse('moderation:estadisticas'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('login'), response.url)
+
+    def test_usuario_normal_no_puede_ver_estadisticas(self):
+        self.client.force_login(self.usuario)
+
+        response = self.client.get(reverse('moderation:estadisticas'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_moderador_ve_estadisticas_correctas(self):
+        self.client.force_login(self.moderador)
+
+        response = self.client.get(reverse('moderation:estadisticas'))
+
+        self.assertEqual(response.status_code, 200)
+        context = response.context
+
+        self.assertEqual(context['total_recursos'], 6)
+        self.assertEqual(context['total_aprobados'], 3)
+        self.assertEqual(context['total_pendientes'], 1)
+        self.assertEqual(context['total_rechazados'], 1)
+        self.assertEqual(context['total_retirados'], 1)
+        self.assertEqual(context['total_usuarios'], 3)
+        self.assertEqual(context['usuarios_activos'], 2)
+        self.assertEqual(context['total_descargas'], 22)
+
+        self.assertEqual(
+            list(context['top_recursos']),
+            [self.aprobado_uno, self.aprobado_tres, self.aprobado_dos],
+        )
+        self.assertEqual(
+            list(context['asignaturas_vacias']),
+            [self.asignatura_vacia],
+        )
+
+        reportes = {
+            item['motivo']: item['total']
+            for item in context['reportes_por_motivo']
+        }
+        self.assertEqual(reportes, {'incorrecto': 2, 'duplicado': 1})
+        self.assertEqual(context['total_reportes'], 3)
+
+        tipos = {
+            item['tipo']: item['total']
+            for item in context['recursos_por_tipo']
+        }
+        self.assertEqual(
+            tipos,
+            {'apunte': 3, 'examen': 1, 'libro': 1, 'videoclase': 1},
+        )
+
+        self.assertContains(response, 'Top 10 recursos más descargados')
+        self.assertContains(
+            response,
+            reverse('resources:recurso_detalle', args=[self.aprobado_uno.pk]),
+        )
+        self.assertContains(response, 'Reportes por motivo')
+        self.assertContains(response, 'Material incorrecto')
+        self.assertContains(response, 'Asignaturas vacías')
+        self.assertContains(
+            response,
+            reverse(
+                'academic:asignatura_detail',
+                args=[self.asignatura_vacia.pk],
+            ),
+        )
+        self.assertContains(response, 'Recursos por tipo')
+        self.assertContains(response, 'Volver al panel de moderación')
+
+    def test_dashboard_enlaza_a_estadisticas(self):
+        self.client.force_login(self.moderador)
+
+        response = self.client.get(reverse('moderation:dashboard'))
+
+        self.assertContains(response, 'Ver estadísticas')
+        self.assertContains(response, reverse('moderation:estadisticas'))

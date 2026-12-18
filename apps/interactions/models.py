@@ -1,6 +1,7 @@
 from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.utils.text import slugify
 
 
 class Valoracion(models.Model):
@@ -41,6 +42,64 @@ class Favorito(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['recurso', 'usuario'], name='un_favorito_por_usuario'),
         ]
+
+
+class Coleccion(models.Model):
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='colecciones',
+    )
+    nombre = models.CharField(max_length=100)
+    descripcion = models.TextField(blank=True)
+    slug = models.SlugField(unique=True)
+    publica = models.BooleanField(default=False)
+    fecha = models.DateTimeField(auto_now_add=True)
+    recursos = models.ManyToManyField(
+        'resources.Recurso',
+        through='ColeccionRecurso',
+        related_name='en_colecciones',
+    )
+
+    class Meta:
+        verbose_name = 'Colección'
+        verbose_name_plural = 'Colecciones'
+        ordering = ['-fecha']
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.nombre) or 'coleccion'
+            slug = base
+            contador = 1
+            while (
+                Coleccion.objects
+                .filter(slug=slug)
+                .exclude(pk=self.pk)
+                .exists()
+            ):
+                slug = f'{base}-{contador}'
+                contador += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.nombre
+
+
+class ColeccionRecurso(models.Model):
+    coleccion = models.ForeignKey(Coleccion, on_delete=models.CASCADE)
+    recurso = models.ForeignKey('resources.Recurso', on_delete=models.CASCADE)
+    orden = models.IntegerField(default=0)
+    fecha_agregado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Recurso de colección'
+        verbose_name_plural = 'Recursos de colección'
+        unique_together = (('coleccion', 'recurso'),)
+        ordering = ['orden', 'fecha_agregado']
+
+    def __str__(self):
+        return f'{self.coleccion.nombre} - {self.recurso.titulo}'
 
 
 class Reporte(models.Model):

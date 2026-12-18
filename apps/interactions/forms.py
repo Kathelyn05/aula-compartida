@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Comentario, Reporte, Valoracion
+from .models import Coleccion, Comentario, Reporte, Valoracion
 
 INPUT_CLASS = (
     'w-full rounded-lg border border-gray-300 px-3 py-2 '
@@ -50,6 +50,29 @@ class ComentarioForm(forms.ModelForm):
     class Meta:
         model = Comentario
         fields = ['texto']
+
+
+class ColeccionForm(forms.ModelForm):
+    nombre = forms.CharField(
+        label='Nombre',
+        max_length=100,
+        widget=forms.TextInput(attrs={'class': INPUT_CLASS}),
+        error_messages={'required': 'Escribe un nombre para la colección.'},
+    )
+    descripcion = forms.CharField(
+        label='Descripción',
+        required=False,
+        widget=forms.Textarea(attrs={'class': INPUT_CLASS, 'rows': 4}),
+    )
+    publica = forms.BooleanField(
+        label='Colección pública',
+        required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'h-4 w-4 rounded border-gray-300 text-blue-600'}),
+    )
+
+    class Meta:
+        model = Coleccion
+        fields = ['nombre', 'descripcion', 'publica']
 
 
 class ReporteForm(forms.ModelForm):

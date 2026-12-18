@@ -1,20 +1,20 @@
-import unicodedata
-
-from django.db.models import Avg
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.db.models import Avg, F, Func, Value
+from django.shortcuts import redirect
+from django.views.decorators.http import require_POST
 from django.views.generic import ListView, TemplateView
 
 from apps.academic.models import AnoAcademico, Asignatura, Carrera
-from apps.resources.models import Recurso
+from apps.resources.models import Etiqueta, Recurso
+
+from .models import Notificacion
 
 
-def _normalizar(texto):
-    if not texto:
-        return ''
-    texto = str(texto).lower()
-    return ''.join(
-        c for c in unicodedata.normalize('NFD', texto)
-        if unicodedata.category(c) != 'Mn'
-    )
+def _unaccent(expression):
+    return Func(expression, function='unaccent')
 
 
 class HomeView(TemplateView):
@@ -31,6 +31,20 @@ class HomeView(TemplateView):
             .order_by('-fecha_creacion')[:6]
         )
 
+        ctx['recursos_avalados'] = (
+            Recurso.objects
+            .filter(estado=Recurso.Estado.APROBADO, avalado_por__isnull=False)
+            .select_related(
+                'asignatura',
+                'asignatura__ano',
+                'asignatura__ano__carrera',
+                'autor',
+                'avalado_por',
+            )
+            .annotate(promedio=Avg('valoraciones__puntuacion'))
+            .order_by('-fecha_avalado', '-fecha_creacion')[:6]
+        )
+
         ctx['carreras'] = (
             Carrera.objects
             .filter(activa=True)
@@ -39,6 +53,27 @@ class HomeView(TemplateView):
         )
 
         return ctx
+
+
+class NotificacionesListView(LoginRequiredMixin, ListView):
+    model = Notificacion
+    template_name = 'notificaciones/lista.html'
+    context_object_name = 'notificaciones'
+
+    def get_queryset(self):
+        return Notificacion.objects.filter(usuario=self.request.user)
+
+
+@login_required
+@require_POST
+def notificaciones_leer(request):
+    actualizadas = Notificacion.objects.filter(
+        usuario=request.user,
+        leida=False,
+    ).update(leida=True)
+    if actualizadas:
+        messages.success(request, 'Notificaciones marcadas como leídas.')
+    return redirect('core:notificaciones_list')
 
 
 class RecursoListView(ListView):
@@ -71,25 +106,42 @@ class RecursoListView(ListView):
         if tipo in dict(Recurso.Tipo.choices):
             qs = qs.filter(tipo=tipo)
 
+        etiqueta = self.request.GET.get('etiqueta', '').strip()
+        if etiqueta:
+            qs = qs.filter(etiquetas__slug=etiqueta)
+
+        curso = self.request.GET.get('curso', '').strip()
+        if curso:
+            qs = qs.filter(curso_academico=curso)
+
+        avalados = self.request.GET.get('avalados', '').strip()
+        if avalados == '1':
+            qs = qs.filter(avalado_por__isnull=False)
+
         orden = self.request.GET.get('orden', 'recientes')
         q = self.request.GET.get('q', '').strip()
         if q:
-            nq = _normalizar(q)
-            resultados = [
-                r for r in qs
-                if nq in _normalizar(r.titulo)
-                or nq in _normalizar(r.descripcion)
-                or nq in _normalizar(r.asignatura.nombre)
-            ]
+            vector = (
+                SearchVector(_unaccent(F('titulo')), config='spanish', weight='A')
+                + SearchVector(_unaccent(F('descripcion')), config='spanish', weight='B')
+                + SearchVector(
+                    _unaccent(F('asignatura__nombre')),
+                    config='spanish',
+                    weight='C',
+                )
+            )
+            search_query = SearchQuery(_unaccent(Value(q)), config='spanish')
+            qs = (
+                qs.annotate(search=vector, rank=SearchRank(vector, search_query))
+                .filter(search=search_query)
+            )
             if orden == 'antiguos':
-                resultados.sort(key=lambda r: r.fecha_creacion)
-            elif orden == 'valorados':
-                resultados.sort(key=lambda r: (r.promedio or 0, r.fecha_creacion), reverse=True)
-            elif orden == 'descargados':
-                resultados.sort(key=lambda r: (r.contador_descargas, r.fecha_creacion), reverse=True)
-            else:
-                resultados.sort(key=lambda r: r.fecha_creacion, reverse=True)
-            return resultados
+                return qs.order_by('-rank', 'fecha_creacion')
+            if orden == 'valorados':
+                return qs.order_by('-rank', '-promedio', '-fecha_creacion')
+            if orden == 'descargados':
+                return qs.order_by('-rank', '-contador_descargas', '-fecha_creacion')
+            return qs.order_by('-rank', '-fecha_creacion')
 
         if orden == 'antiguos':
             qs = qs.order_by('fecha_creacion')
@@ -108,12 +160,24 @@ class RecursoListView(ListView):
         ctx['anos'] = AnoAcademico.objects.select_related('carrera').order_by('carrera__nombre', 'numero')
         ctx['asignaturas'] = Asignatura.objects.filter(activa=True).select_related('ano', 'ano__carrera')
         ctx['tipos'] = Recurso.Tipo.choices
+        ctx['etiquetas'] = Etiqueta.objects.all()
+        ctx['cursos'] = (
+            Recurso.objects
+            .filter(estado=Recurso.Estado.APROBADO)
+            .exclude(curso_academico='')
+            .values_list('curso_academico', flat=True)
+            .distinct()
+            .order_by('-curso_academico')
+        )
         ctx['filtros'] = {
             'q': self.request.GET.get('q', ''),
             'carrera': self.request.GET.get('carrera', ''),
             'ano': self.request.GET.get('ano', ''),
             'asignatura': self.request.GET.get('asignatura', ''),
             'tipo': self.request.GET.get('tipo', ''),
+            'etiqueta': self.request.GET.get('etiqueta', ''),
+            'curso': self.request.GET.get('curso', ''),
+            'avalados': self.request.GET.get('avalados', ''),
             'orden': self.request.GET.get('orden', 'recientes'),
         }
         return ctx

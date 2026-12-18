@@ -15,6 +15,9 @@
         <div><dt class="text-gray-500">Usuario</dt><dd class="font-medium break-words">{{ user.username }}</dd></div>
         <div><dt class="text-gray-500">Rol</dt><dd class="font-medium">{{ user.get_rol_display }}</dd></div>
       </dl>
+      <a href="{% url 'perfil_publico' user.pk %}" class="mt-4 inline-block text-sm font-medium text-blue-600 hover:text-blue-800">
+        Ver mi perfil público →
+      </a>
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col justify-between">

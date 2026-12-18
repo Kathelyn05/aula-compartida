@@ -9,8 +9,8 @@ urlpatterns = [
     path('', include('apps.core.urls')),
     path('', include('apps.users.urls')),
     path('academic/', include('apps.academic.urls')),
-    path('recursos/', include('apps.resources.urls')),
-    path('interacciones/', include('apps.interactions.urls')),
+    path('', include('apps.resources.urls')),
+    path('', include('apps.interactions.urls')),
     path('moderacion/', include('apps.moderation.urls')),
 ]
 

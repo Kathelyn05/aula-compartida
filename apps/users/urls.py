@@ -4,10 +4,11 @@ from django.urls import path, reverse_lazy
 from apps.interactions.views import FavoritosListView
 
 from .forms import LoginForm, StyledPasswordChangeForm
-from .views import DashboardView, ProfileUpdateView, RegisterView
+from .views import DashboardView, PerfilPublicoView, ProfileUpdateView, RegisterView
 
 urlpatterns = [
     path('perfil/', DashboardView.as_view(), name='perfil'),
+    path('usuarios/<int:pk>/', PerfilPublicoView.as_view(), name='perfil_publico'),
     path('perfil/favoritos/', FavoritosListView.as_view(), name='mis_favoritos'),
     path('perfil/editar/', ProfileUpdateView.as_view(), name='profile_update'),
     path(

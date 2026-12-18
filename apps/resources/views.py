@@ -1,18 +1,21 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, F, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from django.views import View
-from django.views.generic import DeleteView, DetailView, ListView, UpdateView
+from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from apps.academic.models import Asignatura, Carrera
 
-from .forms import RecursoForm, calcular_hash_sha256
-from .models import Archivo, Recurso
+from .forms import RecursoForm, SolicitudForm, calcular_hash_sha256
+from .models import Archivo, Recurso, Solicitud
 
 
 def recursos_visibles_para(user):
@@ -38,6 +41,83 @@ class RecursoEditForm(RecursoForm):
         return super().clean_archivo()
 
 
+class SolicitudListView(ListView):
+    model = Solicitud
+    template_name = 'resources/solicitudes_lista.html'
+    context_object_name = 'solicitudes'
+    paginate_by = 12
+
+    def get_queryset(self):
+        qs = (
+            Solicitud.objects
+            .filter(estado=Solicitud.Estado.ABIERTA)
+            .select_related(
+                'asignatura',
+                'asignatura__ano',
+                'asignatura__ano__carrera',
+                'usuario',
+            )
+            .order_by('-fecha')
+        )
+        asignatura_id = self.request.GET.get('asignatura', '').strip()
+        if asignatura_id.isdigit():
+            qs = qs.filter(asignatura_id=asignatura_id)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['asignaturas'] = (
+            Asignatura.objects
+            .filter(activa=True)
+            .select_related('ano', 'ano__carrera')
+            .order_by('ano__carrera__nombre', 'ano__numero', 'nombre')
+        )
+        context['filtros'] = {
+            'asignatura': self.request.GET.get('asignatura', ''),
+        }
+        return context
+
+
+class SolicitudCreateView(LoginRequiredMixin, CreateView):
+    model = Solicitud
+    form_class = SolicitudForm
+    template_name = 'resources/solicitud_form.html'
+
+    def form_valid(self, form):
+        form.instance.usuario = self.request.user
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse('resources:solicitud_detalle', args=[self.object.pk])
+
+
+class SolicitudDetailView(DetailView):
+    model = Solicitud
+    template_name = 'resources/solicitud_detalle.html'
+    context_object_name = 'solicitud'
+
+    def get_queryset(self):
+        return (
+            Solicitud.objects
+            .select_related(
+                'asignatura',
+                'asignatura__ano',
+                'asignatura__ano__carrera',
+                'usuario',
+                'recurso_respuesta',
+                'recurso_respuesta__autor',
+            )
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['es_autor'] = (
+            self.request.user.is_authenticated
+            and self.object.usuario_id == self.request.user.pk
+        )
+        return context
+
+
 class MisRecursosView(LoginRequiredMixin, ListView):
     model = Recurso
     template_name = 'resources/mis_recursos.html'
@@ -55,7 +135,22 @@ class MisRecursosView(LoginRequiredMixin, ListView):
 class RecursoCreateView(LoginRequiredMixin, View):
     template_name = 'resources/recurso_form.html'
 
-    def _context(self, form):
+    def _obtener_solicitud(self, request):
+        solicitud_id = (
+            request.POST.get('solicitud')
+            or request.GET.get('solicitud')
+            or ''
+        ).strip()
+        if not solicitud_id.isdigit():
+            return None
+        return (
+            Solicitud.objects
+            .filter(pk=solicitud_id)
+            .select_related('asignatura', 'asignatura__ano', 'asignatura__ano__carrera')
+            .first()
+        )
+
+    def _context(self, form, solicitud=None):
         asignaturas = (
             Asignatura.objects
             .filter(activa=True)
@@ -64,6 +159,7 @@ class RecursoCreateView(LoginRequiredMixin, View):
         )
         return {
             'form': form,
+            'solicitud': solicitud,
             'carreras': Carrera.objects.filter(activa=True).order_by('nombre'),
             'asignaturas_json': [
                 {
@@ -79,25 +175,37 @@ class RecursoCreateView(LoginRequiredMixin, View):
         }
 
     def get(self, request):
+        solicitud = self._obtener_solicitud(request)
+        if solicitud is not None and solicitud.estado != Solicitud.Estado.ABIERTA:
+            messages.warning(request, 'Esta solicitud ya no está abierta.')
+            return redirect('resources:solicitud_detalle', pk=solicitud.pk)
         initial = {}
-        asignatura_id = request.GET.get('asignatura', '').strip()
-        if asignatura_id.isdigit():
-            asignatura = (
-                Asignatura.objects
-                .filter(pk=asignatura_id, activa=True)
-                .select_related('ano')
-                .first()
-            )
-            if asignatura:
-                initial['asignatura'] = asignatura.pk
-                initial['carrera'] = str(asignatura.ano.carrera_id)
+        if solicitud is not None:
+            initial['asignatura'] = solicitud.asignatura_id
+            initial['carrera'] = str(solicitud.asignatura.ano.carrera_id)
+        else:
+            asignatura_id = request.GET.get('asignatura', '').strip()
+            if asignatura_id.isdigit():
+                asignatura = (
+                    Asignatura.objects
+                    .filter(pk=asignatura_id, activa=True)
+                    .select_related('ano')
+                    .first()
+                )
+                if asignatura:
+                    initial['asignatura'] = asignatura.pk
+                    initial['carrera'] = str(asignatura.ano.carrera_id)
         form = RecursoForm(initial=initial)
-        return render(request, self.template_name, self._context(form))
+        return render(request, self.template_name, self._context(form, solicitud))
 
     def post(self, request):
+        solicitud = self._obtener_solicitud(request)
+        if solicitud is not None and solicitud.estado != Solicitud.Estado.ABIERTA:
+            messages.warning(request, 'Esta solicitud ya no está abierta.')
+            return redirect('resources:solicitud_detalle', pk=solicitud.pk)
         form = RecursoForm(request.POST, request.FILES)
         if not form.is_valid():
-            return render(request, self.template_name, self._context(form))
+            return render(request, self.template_name, self._context(form, solicitud))
 
         tipo = form.cleaned_data['tipo']
         try:
@@ -107,10 +215,12 @@ class RecursoCreateView(LoginRequiredMixin, View):
                     descripcion=form.cleaned_data.get('descripcion', ''),
                     tipo=tipo,
                     asignatura=form.cleaned_data['asignatura'],
+                    curso_academico=form.cleaned_data.get('curso_academico', ''),
                     autor=request.user,
                     estado=Recurso.Estado.PENDIENTE,
                     url_externa=form.cleaned_data.get('url_externa', ''),
                 )
+                recurso.etiquetas.set(form.cleaned_data.get('etiquetas', []))
                 if tipo != Recurso.Tipo.VIDEOCLASE:
                     uploaded_file = form.cleaned_data['archivo']
                     hash_sha256 = form.hash_calculado or calcular_hash_sha256(uploaded_file)
@@ -123,11 +233,20 @@ class RecursoCreateView(LoginRequiredMixin, View):
                         hash_sha256=hash_sha256,
                         es_vigente=True,
                     )
+                if solicitud is not None:
+                    solicitud.recurso_respuesta = recurso
+                    solicitud.estado = Solicitud.Estado.RESUELTA
+                    solicitud.save(update_fields=['recurso_respuesta', 'estado'])
         except IntegrityError:
             form.add_error('archivo', 'Archivo duplicado en este recurso.')
-            return render(request, self.template_name, self._context(form))
+            return render(request, self.template_name, self._context(form, solicitud))
 
         messages.success(request, 'Recurso enviado para revisión.')
+        if solicitud is not None:
+            messages.info(
+                request,
+                f'La solicitud "{solicitud.titulo}" se ha marcado como resuelta.',
+            )
         if form.duplicado_confirmado:
             messages.warning(
                 request,
@@ -149,6 +268,10 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
         self.titulo_anterior = recurso.titulo
         self.descripcion_anterior = recurso.descripcion
         self.asignatura_anterior_id = recurso.asignatura_id
+        self.curso_academico_anterior = recurso.curso_academico
+        self.etiquetas_anteriores = set(
+            recurso.etiquetas.values_list('pk', flat=True)
+        )
         self.tipo_anterior = recurso.tipo
         self.url_externa_anterior = recurso.url_externa
         return recurso
@@ -169,12 +292,18 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
         titulo_anterior = self.titulo_anterior
         descripcion_anterior = self.descripcion_anterior
         asignatura_anterior_id = self.asignatura_anterior_id
+        curso_academico_anterior = self.curso_academico_anterior
+        etiquetas_anteriores = self.etiquetas_anteriores
         tipo_anterior = self.tipo_anterior
         url_externa_anterior = self.url_externa_anterior
 
         archivo_cambiado = False
         with transaction.atomic():
             recurso = form.save()
+            recurso.etiquetas.set(form.cleaned_data.get('etiquetas', []))
+            etiquetas_actuales = set(
+                recurso.etiquetas.values_list('pk', flat=True)
+            )
             if archivo:
                 hash_sha256 = form.hash_calculado or calcular_hash_sha256(archivo)
                 archivo_anterior = recurso.archivos.filter(es_vigente=True).first()
@@ -200,6 +329,8 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
                 titulo_anterior != recurso.titulo
                 or descripcion_anterior != recurso.descripcion
                 or asignatura_anterior_id != recurso.asignatura_id
+                or curso_academico_anterior != recurso.curso_academico
+                or etiquetas_anteriores != etiquetas_actuales
                 or tipo_anterior != recurso.tipo
                 or url_externa_anterior != recurso.url_externa
             )
@@ -254,8 +385,14 @@ class RecursoDetailView(DetailView):
     def get_queryset(self):
         return (
             recursos_visibles_para(self.request.user)
-            .select_related('asignatura', 'asignatura__ano', 'asignatura__ano__carrera', 'autor')
-            .prefetch_related('archivos')
+            .select_related(
+                'asignatura',
+                'asignatura__ano',
+                'asignatura__ano__carrera',
+                'autor',
+                'avalado_por',
+            )
+            .prefetch_related('archivos', 'etiquetas')
             .annotate(promedio=Avg('valoraciones__puntuacion'))
         )
 
@@ -276,6 +413,11 @@ class RecursoDetailView(DetailView):
             (archivo for archivo in archivos if not archivo.es_vigente),
             key=lambda archivo: (archivo.fecha_subida, archivo.pk),
             reverse=True,
+        )
+        context['colecciones_usuario'] = (
+            self.request.user.colecciones.all()
+            if self.request.user.is_authenticated
+            else []
         )
         return context
 
@@ -312,3 +454,30 @@ class ArchivoDownloadView(View):
             filename=archivo.nombre_original or archivo.archivo.name.split('/')[-1],
             content_type=archivo.tipo_mime or 'application/octet-stream',
         )
+
+
+@login_required
+@require_POST
+def cerrar_solicitud(request, pk):
+    solicitud = get_object_or_404(Solicitud, pk=pk)
+    if solicitud.usuario_id != request.user.pk:
+        raise PermissionDenied
+    solicitud.estado = Solicitud.Estado.CERRADA
+    solicitud.save(update_fields=['estado'])
+    messages.success(request, 'Solicitud cerrada.')
+    return redirect('resources:solicitud_detalle', pk=solicitud.pk)
+
+
+@login_required
+@require_POST
+def avalar_recurso(request, pk):
+    if not request.user.es_profesor:
+        raise PermissionDenied
+
+    recurso = get_object_or_404(Recurso, pk=pk)
+    if recurso.avalado_por_id is None:
+        recurso.avalado_por = request.user
+        recurso.fecha_avalado = timezone.now()
+        recurso.save(update_fields=['avalado_por', 'fecha_avalado', 'fecha_actualizacion'])
+
+    return redirect('resources:recurso_detalle', pk=recurso.pk)

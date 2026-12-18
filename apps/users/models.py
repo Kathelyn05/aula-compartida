@@ -5,6 +5,7 @@ from django.db import models
 class User(AbstractUser):
     class Rol(models.TextChoices):
         USUARIO = 'usuario', 'Usuario'
+        PROFESOR = 'profesor', 'Profesor'
         MODERADOR = 'moderador', 'Moderador'
         ADMINISTRADOR = 'administrador', 'Administrador'
 
@@ -22,6 +23,10 @@ class User(AbstractUser):
     class Meta:
         verbose_name = 'Usuario'
         verbose_name_plural = 'Usuarios'
+
+    @property
+    def es_profesor(self):
+        return self.rol == self.Rol.PROFESOR
 
     @property
     def es_moderador(self):
