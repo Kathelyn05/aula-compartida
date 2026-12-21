@@ -132,6 +132,22 @@ class AuthAPITests(APITestCase):
         self.assertIn("email", response.data)
         self.assertEqual(User.objects.count(), 1)
 
+    def test_register_rejects_duplicate_username(self):
+        self.register()
+        response = self.register(email="otra@universidad.edu")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", response.data)
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_register_rejects_duplicate_username_case_insensitive(self):
+        self.register()
+        response = self.register(email="otra@universidad.edu", username="ANA")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", response.data)
+        self.assertEqual(User.objects.count(), 1)
+
     def test_register_rejects_weak_password(self):
         response = self.register(password="123")
 

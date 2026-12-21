@@ -27,6 +27,12 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Ese email ya está registrado.")
         return value
 
+    def validate_username(self, value):
+        value = value.strip()
+        if User.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("Ese nombre de usuario ya está en uso.")
+        return value
+
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
 

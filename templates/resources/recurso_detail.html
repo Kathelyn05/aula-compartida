@@ -28,7 +28,7 @@
     {% endif %}
     <p class="text-gray-700 mb-4 break-words">{{ recurso.descripcion|default:"Sin descripción." }}</p>
 
-    {% if user.is_authenticated and user.es_profesor and not recurso.avalado_por %}
+    {% if user.is_authenticated and user.es_profesor and recurso.estado == 'aprobado' and user != recurso.autor and not recurso.avalado_por %}
       <form method="post" action="{% url 'resources:avalar_recurso' recurso.pk %}" class="mb-4">
         {% csrf_token %}
         <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg px-4 py-2 text-sm">

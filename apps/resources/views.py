@@ -365,6 +365,8 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
             if debe_revisarse:
                 recurso.estado = Recurso.Estado.PENDIENTE
                 recurso.motivo_moderacion = ''
+                recurso.avalado_por = None
+                recurso.fecha_avalado = None
                 recurso.save()
 
         if debe_revisarse:
@@ -539,6 +541,10 @@ def avalar_recurso(request, pk):
         raise PermissionDenied
 
     recurso = get_object_or_404(Recurso, pk=pk)
+    if recurso.estado != Recurso.Estado.APROBADO:
+        raise PermissionDenied
+    if recurso.autor_id == request.user.pk:
+        raise PermissionDenied
     if recurso.avalado_por_id is None:
         recurso.avalado_por = request.user
         recurso.fecha_avalado = timezone.now()

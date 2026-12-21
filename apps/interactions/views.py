@@ -14,6 +14,7 @@ from django_ratelimit.decorators import ratelimit
 from apps.core.models import Notificacion
 from apps.core.services import notificar
 from apps.resources.models import Recurso
+from apps.resources.views import recursos_visibles_para
 
 from .forms import ColeccionForm, ComentarioForm, ReporteForm, ValoracionForm
 from .models import Coleccion, ColeccionRecurso, Comentario, Favorito, Reporte, Valoracion
@@ -27,7 +28,10 @@ class FavoritosListView(LoginRequiredMixin, ListView):
     def get_queryset(self):
         return (
             Favorito.objects
-            .filter(usuario=self.request.user)
+            .filter(
+                usuario=self.request.user,
+                recurso__in=recursos_visibles_para(self.request.user),
+            )
             .select_related(
                 'recurso',
                 'recurso__asignatura',
@@ -70,7 +74,10 @@ class ColeccionDetailView(DetailView):
         coleccion = self.object
         elementos = list(
             ColeccionRecurso.objects
-            .filter(coleccion=coleccion)
+            .filter(
+                coleccion=coleccion,
+                recurso__in=recursos_visibles_para(self.request.user),
+            )
             .select_related(
                 'recurso',
                 'recurso__asignatura',

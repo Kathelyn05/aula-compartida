@@ -42,13 +42,13 @@ class AvalProfesorTests(TestCase):
             codigo='ASF7',
         )
 
-    def crear_recurso(self, titulo='Recurso F7', estado=Recurso.Estado.APROBADO):
+    def crear_recurso(self, titulo='Recurso F7', estado=Recurso.Estado.APROBADO, autor=None):
         return Recurso.objects.create(
             titulo=titulo,
             descripcion='Recurso de prueba F7',
             tipo=Recurso.Tipo.APUNTE,
             asignatura=self.asignatura,
-            autor=self.autor,
+            autor=autor or self.autor,
             estado=estado,
         )
 
@@ -96,6 +96,90 @@ class AvalProfesorTests(TestCase):
         recurso.refresh_from_db()
         self.assertEqual(recurso.avalado_por, self.profesor)
         self.assertEqual(recurso.fecha_avalado, fecha_original)
+
+    def test_profesor_no_puede_avalar_recurso_propio(self):
+        recurso = self.crear_recurso(autor=self.profesor)
+        self.client.force_login(self.profesor)
+
+        response = self.client.post(
+            reverse('resources:avalar_recurso', args=[recurso.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)
+        recurso.refresh_from_db()
+        self.assertIsNone(recurso.avalado_por)
+        self.assertIsNone(recurso.fecha_avalado)
+
+    def test_profesor_no_puede_avalar_recurso_no_aprobado(self):
+        self.client.force_login(self.profesor)
+
+        for estado in (
+            Recurso.Estado.PENDIENTE,
+            Recurso.Estado.RECHAZADO,
+            Recurso.Estado.RETIRADO,
+        ):
+            recurso = self.crear_recurso(
+                titulo=f'Recurso {estado} F7',
+                estado=estado,
+            )
+            with self.subTest(estado=estado):
+                response = self.client.post(
+                    reverse('resources:avalar_recurso', args=[recurso.pk])
+                )
+                self.assertEqual(response.status_code, 403)
+                recurso.refresh_from_db()
+                self.assertIsNone(recurso.avalado_por)
+                self.assertIsNone(recurso.fecha_avalado)
+
+    def test_editar_recurso_avalado_limpia_aval_al_volver_a_revision(self):
+        recurso = self.crear_recurso(titulo='Recurso avalado editable F7')
+        recurso.avalado_por = self.profesor
+        recurso.fecha_avalado = timezone.now()
+        recurso.save(update_fields=['avalado_por', 'fecha_avalado'])
+        self.client.force_login(self.autor)
+
+        response = self.client.post(
+            reverse('resources:recurso_editar', args=[recurso.pk]),
+            {
+                'titulo': recurso.titulo,
+                'descripcion': 'Descripción modificada F7',
+                'tipo': Recurso.Tipo.APUNTE,
+                'asignatura': self.asignatura.pk,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('resources:recurso_detalle', args=[recurso.pk]),
+        )
+        recurso.refresh_from_db()
+        self.assertEqual(recurso.estado, Recurso.Estado.PENDIENTE)
+        self.assertIsNone(recurso.avalado_por)
+        self.assertIsNone(recurso.fecha_avalado)
+
+    def test_detalle_no_muestra_boton_avalar_recurso_propio_ni_no_aprobado(self):
+        propio_aprobado = self.crear_recurso(
+            titulo='Recurso propio aprobado F7',
+            autor=self.profesor,
+        )
+        propio_pendiente = self.crear_recurso(
+            titulo='Recurso propio pendiente F7',
+            estado=Recurso.Estado.PENDIENTE,
+            autor=self.profesor,
+        )
+        self.client.force_login(self.profesor)
+
+        for recurso in (propio_aprobado, propio_pendiente):
+            with self.subTest(recurso=recurso.titulo):
+                response = self.client.get(
+                    reverse('resources:recurso_detalle', args=[recurso.pk])
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, 'Avalar este recurso')
+                self.assertNotContains(
+                    response,
+                    reverse('resources:avalar_recurso', args=[recurso.pk]),
+                )
 
     def test_usuario_normal_no_puede_avalar(self):
         recurso = self.crear_recurso()
