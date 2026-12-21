@@ -21,9 +21,10 @@
                 {{ comentario.fecha|date:"d M Y H:i" }}
               </time>
               {% if user == comentario.usuario %}
-                <form method="post" action="{% url 'interactions:comentario_borrar' comentario.id %}">
+                <form method="post" action="{% url 'interactions:comentario_borrar' comentario.id %}"
+                      data-confirm="¿Eliminar este comentario?">
                   {% csrf_token %}
-                  <button type="submit" onclick="return confirm('¿Eliminar este comentario?')"
+                  <button type="submit"
                           class="text-sm font-medium text-red-600 hover:text-red-800">Eliminar</button>
                 </form>
               {% endif %}

@@ -9,6 +9,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django_ratelimit.decorators import ratelimit
 
 from apps.core.models import Notificacion
 from apps.core.services import notificar
@@ -225,6 +226,7 @@ def _recurso_aprobado(recurso_id):
 
 @login_required
 @require_POST
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
 def valorar(request, recurso_id):
     recurso = _recurso_aprobado(recurso_id)
     if recurso.autor_id == request.user.pk:
@@ -248,6 +250,7 @@ def valorar(request, recurso_id):
 
 @login_required
 @require_POST
+@ratelimit(key='user', rate='20/m', method='POST', block=True)
 def comentar(request, recurso_id):
     recurso = _recurso_aprobado(recurso_id)
     form = ComentarioForm(request.POST)
@@ -309,6 +312,7 @@ def toggle_favorito(request, recurso_id):
 
 @login_required
 @require_POST
+@ratelimit(key='user', rate='10/m', method='POST', block=True)
 def reportar(request, recurso_id):
     recurso = _recurso_aprobado(recurso_id)
     form = ReporteForm(request.POST)

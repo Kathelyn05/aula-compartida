@@ -8,6 +8,8 @@ from apps.academic.models import AnoAcademico, Asignatura, Carrera, Universidad
 from apps.resources.models import Recurso
 from apps.users.models import User
 
+PDF_VALIDO = b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n'
+
 
 class EstadoPublicacionTests(TestCase):
     def setUp(self):
@@ -47,7 +49,7 @@ class EstadoPublicacionTests(TestCase):
                 'descripcion': 'Descripción de prueba',
                 'tipo': Recurso.Tipo.APUNTE,
                 'asignatura': self.asignatura.pk,
-                'archivo': SimpleUploadedFile('prueba.pdf', b'contenido', content_type='application/pdf'),
+                'archivo': SimpleUploadedFile('prueba.pdf', PDF_VALIDO, content_type='application/pdf'),
                 'estado': Recurso.Estado.APROBADO,
             },
         )

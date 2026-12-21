@@ -6,7 +6,9 @@ from django.db.models import Avg, F, Func, Value
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
+from django.views.defaults import permission_denied
 from django.views.generic import ListView, TemplateView
+from django_ratelimit.exceptions import Ratelimited
 
 from apps.academic.models import AnoAcademico, Asignatura, Carrera
 from apps.resources.models import Etiqueta, Recurso
@@ -16,6 +18,15 @@ from .models import Notificacion
 
 def healthz(request):
     return JsonResponse({'status': 'ok'})
+
+
+def error_403(request, exception):
+    if isinstance(exception, Ratelimited):
+        return JsonResponse(
+            {'detail': 'Demasiadas solicitudes. Inténtalo de nuevo más tarde.'},
+            status=429,
+        )
+    return permission_denied(request, exception)
 
 
 def _unaccent(expression):

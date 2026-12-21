@@ -17,6 +17,9 @@ db.sqlite3
 staticfiles/
 media/
 
+# Dependencias de Node (Tailwind)
+node_modules/
+
 # Entorno de editor
 .vscode/
 .idea/

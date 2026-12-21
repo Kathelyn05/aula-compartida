@@ -12,9 +12,11 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlparse
 
 import dj_database_url
 import environ
+from csp.constants import NONCE, SELF
 from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -26,26 +28,41 @@ environ.Env.read_env(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env(
-    'SECRET_KEY',
-    default='django-insecure-@rkhs2&g3d*eg2vz1bxo4=&iu60u8pb1@j17_@7sy*i2)zcs-@',
-)
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env.bool('DEBUG', default=True)
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.getenv('SECRET_KEY', '')
+if not DEBUG:
+    if not SECRET_KEY or SECRET_KEY.startswith('django-insecure-'):
+        raise ImproperlyConfigured(
+            'SECRET_KEY debe estar definida y no puede usar el valor inseguro de desarrollo.'
+        )
+elif not SECRET_KEY:
+    SECRET_KEY = 'django-insecure-solo-para-desarrollo-local'
 
 if DEBUG:
     ALLOWED_HOSTS = []
     CSRF_TRUSTED_ORIGINS = []
 else:
     ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
-    CSRF_TRUSTED_ORIGINS = env.list(
-        'CSRF_TRUSTED_ORIGINS',
-        default=['https://*.onrender.com'],
-    )
-    if 'https://*.onrender.com' not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append('https://*.onrender.com')
+    CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+    for origen in CSRF_TRUSTED_ORIGINS:
+        if '*' in origen or not origen.startswith('https://') or origen.endswith('/'):
+            raise ImproperlyConfigured(
+                f'CSRF_TRUSTED_ORIGINS contiene un origen no válido: {origen}. '
+                'Usa orígenes exactos con esquema https:// y sin barra final.'
+            )
+
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
 
 
 # Application definition
@@ -58,6 +75,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.postgres',
+    'axes',
+    'csp',
     'rest_framework',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
@@ -71,12 +90,14 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'csp.middleware.CSPMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'axes.middleware.AxesMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -162,6 +183,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_ROOT = BASE_DIR / 'media'
 
 STORAGES = {
@@ -169,7 +191,11 @@ STORAGES = {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if DEBUG
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
     },
 }
 
@@ -203,11 +229,55 @@ if USE_B2:
 else:
     MEDIA_URL = '/media/'
 
+IMG_SRC_PERMITIDAS = [SELF, 'data:', 'blob:']
+FRAME_SRC_PERMITIDAS = [SELF]
+if USE_B2:
+    media_url = urlparse(MEDIA_URL)
+    if media_url.scheme and media_url.netloc:
+        media_origin = f'{media_url.scheme}://{media_url.netloc}'
+        IMG_SRC_PERMITIDAS.append(media_origin)
+        FRAME_SRC_PERMITIDAS.append(media_origin)
+
+CONTENT_SECURITY_POLICY = {
+    'DIRECTIVES': {
+        'default-src': [SELF],
+        'script-src': [SELF, NONCE],
+        'style-src': [SELF],
+        'img-src': IMG_SRC_PERMITIDAS,
+        'frame-src': FRAME_SRC_PERMITIDAS,
+        'font-src': [SELF],
+        'connect-src': [SELF],
+        'form-action': [SELF],
+        'frame-ancestors': ["'none'"],
+        'base-uri': [SELF],
+        'object-src': ["'none'"],
+        'upgrade-insecure-requests': not DEBUG,
+    }
+}
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'users.User'
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = ['username', 'ip_address']
+AXES_RESET_ON_SUCCESS = True
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_HTTP_RESPONSE_CODE = 429
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'aula-compartida',
+    }
+}
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/perfil/'
@@ -220,6 +290,14 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/min',
+        'user': '600/min',
+    },
 }
 
 SIMPLE_JWT = {

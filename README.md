@@ -7,7 +7,7 @@ Plataforma universitaria para que estudiantes y profesores publiquen, descubran 
 - Python 3.11 y Django 5.2
 - PostgreSQL 14+ (búsqueda full-text con `SearchVector`, `SearchQuery` y `unaccent`)
 - Django REST Framework y SimpleJWT para la API de autenticación
-- Plantillas Django con Tailwind CSS mediante CDN
+- Plantillas Django con Tailwind CSS compilado localmente y CSP con nonces mediante `django-csp`
 - Almacenamiento local en desarrollo o Backblaze B2 con `django-storages` y `boto3`
 - WhiteNoise para estáticos y Gunicorn para producción
 - Render como plataforma de despliegue
@@ -15,6 +15,7 @@ Plataforma universitaria para que estudiantes y profesores publiquen, descubran 
 ## Requisitos
 
 - Python 3.11+
+- Node.js 18+ y `npm` (para compilar Tailwind CSS)
 - PostgreSQL 14+
 - `pip` y acceso a una base de datos PostgreSQL con permiso para crear extensiones (la migración de búsqueda ejecuta `CREATE EXTENSION IF NOT EXISTS unaccent`)
 
@@ -31,6 +32,7 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
+npm ci
 cp .env.example .env
 ```
 
@@ -38,11 +40,14 @@ Edita `.env` con tus datos locales de PostgreSQL (`DB_NAME`, `DB_USER`, `DB_PASS
 
 ```bash
 createdb aula_compartida
+npm run build:css
 python manage.py migrate
 python manage.py runserver
 ```
 
-Por defecto `DEBUG=True` y `USE_B2=False`: los archivos se guardan en `media/` y se sirven desde `/media/`.
+Tailwind CSS se compila a `static/css/app.css` a partir de `assets/css/input.css` y las plantillas. Tras cambiar clases en las plantillas, regenera el CSS con `npm run build:css`; para desarrollo puede usarse `npm run watch:css`.
+
+En local, `.env.example` define `DEBUG=True` y `USE_B2=False`: los archivos se guardan en `media/` y se sirven desde `/media/`. Sin `DEBUG=True`, la aplicación exige una `SECRET_KEY` válida y configuración HTTPS de producción.
 
 ## Crear superusuario
 
@@ -108,7 +113,35 @@ Variables principales a configurar en Render:
 - `SEED_DEMO=True` para ejecutar `seed_demo` durante el build (opcional)
 - `CREATE_MODERATOR=True` junto con `MODERATOR_PASSWORD` y el resto de `MODERATOR_*` para ejecutar `create_moderator` durante el build (opcional)
 
-El health check de Render usa `/healthz/`, que devuelve `{"status": "ok"}` sin consultar la base de datos.
+El health check de Render usa `/healthz/`, que devuelve `{"status": "ok"}` sin consultar la base de datos. `build.sh` compila Tailwind (`npm ci` y `npm run build:css`) si `npm` está disponible; el CSS resultante también queda versionado en `static/css/app.css`. Después ejecuta `collectstatic`, que en producción usa el almacenamiento con manifest de WhiteNoise.
+
+## Seguridad
+
+- **Configuración de producción (S4):** `DEBUG` es `False` por defecto; con `DEBUG=False` se exige `SECRET_KEY` y se activan redirección HTTPS, HSTS, cookies seguras, `SECURE_PROXY_SSL_HEADER`, `nosniff` y `Referrer-Policy`.
+- **Orígenes CSRF (S7):** `CSRF_TRUSTED_ORIGINS` se valida al arrancar: solo se aceptan orígenes exactos con `https://`, sin `*` ni barra final. En `render.yaml` está fijado `https://aula-compartida.onrender.com`.
+- **Validación de archivos (S8):** los archivos se validan por magic bytes con `filetype`, comprobando que el MIME detectado coincida con la extensión permitida; el tipo MIME guardado es el detectado por el servidor, no el declarado por el cliente.
+- **Fuerza bruta y limitación de peticiones (S6):** `django-axes` bloquea tras 5 intentos fallidos durante 15 minutos (login web con HTTP 429; la API bloqueada devuelve 401 sin emitir tokens). `django-ratelimit` limita publicar recursos (`10/m`), comentar (`20/m`), valorar (`30/m`) y reportar (`10/m`). DRF limita `anon` a `60/min` y `user` a `600/min`; las respuestas 403 por límite devuelven JSON 429.
+- **CSP y Tailwind (S11):** no se usa el CDN de Tailwind; el CSS se sirve desde `static/css/app.css`. `django-csp` envía una política con `default-src 'self'`, `script-src 'self'` más nonce por petición, `style-src 'self'`, `object-src 'none'` y `frame-ancestors 'none'`. Los scripts inline usan `{% load csp %}` y `{% script %}...{% endscript %}`; las confirmaciones usan `data-confirm` y no hay estilos inline. Las vistas previas PDF usan `<iframe>` y `frame-src` permite el origen de B2 cuando `USE_B2=True`.
+- **Caché y límites (S6):** `LocMemCache` es por proceso; con varios workers de Gunicorn los límites de DRF y `django-ratelimit` no serían globales. Para producción con más de un worker se recomienda un backend compartido como Redis o Memcached.
+- **Acceso a archivos (S3, pendiente):** por decisión del usuario no se modificó el acceso actual a medios/B2. Queda pendiente usar bucket privado, descarga autenticada o URLs firmadas (`AWS_QUERYSTRING_AUTH = True`), rutas no adivinables con UUID en `upload_to` y autorización en la descarga. No debe asumirse que este punto esté implementado.
+
+### Limpieza del historial de Git (S10, manual)
+
+El historial de Git contiene archivos de `media/` subidos en commits antiguos (`a29c64f`, `41fd86f` y `77a2a4f`), incluidos archivos de `media/recursos/2026/11/` con un nombre de persona. Siguen en `origin` aunque ya no estén en el árbol actual.
+
+**No se ejecutó durante el desarrollo.** Limpiar el historial requiere reescribirlo y hacer `push --force` coordinado con todas las personas del equipo; no lo hagas si no hay coordinación o tiempo.
+
+Para limpiarlo:
+
+```bash
+pip install git-filter-repo
+git clone --mirror <url-del-repositorio> aula-compartida.git
+cd aula-compartida.git
+git filter-repo --path media --invert-paths
+git push --force --mirror
+```
+
+Antes de reescribir el historial: rota credenciales expuestas (claves de B2, `SECRET_KEY`, contraseñas), conserva una copia de seguridad, avisa a los colaboradores y ten en cuenta que deberán volver a clonar el repositorio. `.gitignore` ya excluye `media/` (además de `.env`, `staticfiles/` y `node_modules/`), por lo que no deben volver a subirse archivos de usuarios.
 
 ## Estructura del proyecto
 
@@ -122,7 +155,10 @@ apps/
   users/          Usuarios, perfiles y API de autenticación
 config/           Configuración de Django y URLs raíz
 templates/        Plantillas HTML organizadas por aplicación
-build.sh          Build para Render (instala, migra y ejecuta tareas opcionales)
+assets/css/       Fuente de Tailwind CSS (input.css)
+static/css/       CSS compilado (app.css)
+package.json      Scripts de compilación de Tailwind
+build.sh          Build para Render (instala, compila CSS, migra y ejecuta tareas opcionales)
 render.yaml       Blueprint de Render
 ```
 
@@ -156,9 +192,10 @@ La web usa autenticación por sesión de Django; la API no se utiliza desde las 
 
 - Mejoras y ampliaciones en las funcionalidades F4, F6, F7, F8, F10, F11 y en las colecciones F3
 - Extraer lógica de negocio compleja de las vistas a una capa `services.py`
-- Compilar Tailwind CSS para producción en lugar de usar el CDN
+- Implementar S3 (acceso autenticado a archivos, bucket privado y URLs firmadas)
+- Configurar un backend de caché compartido para límites de peticiones en multiworker
 - Configurar integración continua (lint y tests automáticos)
-- Limpiar el historial de Git
+- Ejecutar manualmente la limpieza del historial de Git (S10): los commits `a29c64f`, `41fd86f` y `77a2a4f` contienen archivos de `media/`; usar `git filter-repo --path media --invert-paths` y `push --force` coordinado con todo el equipo
 - Implementar un comando `limpiar_huerfanos` para detectar y eliminar archivos huérfanos en Backblaze B2, con soporte para `--dry-run`
 
 ## Licencia

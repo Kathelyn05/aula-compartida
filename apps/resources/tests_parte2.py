@@ -12,6 +12,9 @@ from apps.interactions.models import Comentario, Valoracion
 from apps.resources.models import Archivo, Recurso
 from apps.users.models import User
 
+PDF_VALIDO = b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n'
+PDF_NUEVO = b'%PDF-1.4\n1 0 obj\n<< /Titulo (Nueva version) >>\nendobj\ntrailer\n<<>>\n%%EOF\n'
+
 
 class Parte2Tests(TestCase):
     def setUp(self):
@@ -105,7 +108,7 @@ class Parte2Tests(TestCase):
                 'asignatura': self.asignatura.pk,
                 'archivo': SimpleUploadedFile(
                     'nueva.pdf',
-                    b'contenido de la nueva version',
+                    PDF_NUEVO,
                     content_type='application/pdf',
                 ),
             },
@@ -118,9 +121,10 @@ class Parte2Tests(TestCase):
         self.assertEqual(recurso.archivos.count(), 2)
         archivo_nuevo = recurso.archivos.get(es_vigente=True)
         self.assertEqual(archivo_nuevo.nombre_original, 'nueva.pdf')
+        self.assertEqual(archivo_nuevo.tipo_mime, 'application/pdf')
         self.assertEqual(
             archivo_nuevo.hash_sha256,
-            hashlib.sha256(b'contenido de la nueva version').hexdigest(),
+            hashlib.sha256(PDF_NUEVO).hexdigest(),
         )
         self.assertTrue(recurso.comentarios.filter(texto='Comentario que debe conservarse').exists())
         self.assertTrue(recurso.valoraciones.filter(usuario=self.otro).exists())
@@ -129,7 +133,7 @@ class Parte2Tests(TestCase):
 
     def test_mismo_archivo_no_crea_otra_version(self):
         recurso = self.crear_recurso()
-        contenido = b'contenido sin cambios'
+        contenido = PDF_VALIDO
         archivo = self.crear_archivo(recurso, contenido, 'actual.pdf')
         self.client.force_login(self.autor)
 

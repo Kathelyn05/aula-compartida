@@ -1,17 +1,12 @@
 {% load static %}
+{% load csp %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}AulaCompartida{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    input[type="password"]::-ms-reveal,
-    input[type="password"]::-ms-clear {
-      display: none;
-    }
-  </style>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col overflow-x-hidden">
   {% include 'partials/navbar.html' %}
@@ -28,7 +23,7 @@
     {% block content %}{% endblock %}
   </main>
   {% include 'partials/footer.html' %}
-  <script>
+  {% script %}
   document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -47,7 +42,15 @@
         }
       });
     });
+
+    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+      form.addEventListener('submit', function (event) {
+        if (!window.confirm(form.getAttribute('data-confirm'))) {
+          event.preventDefault();
+        }
+      });
+    });
   });
-  </script>
+  {% endscript %}
 </body>
 </html>

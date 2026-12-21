@@ -17,6 +17,8 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
+handler403 = 'apps.core.views.error_403'
+
 admin.site.site_header = 'AulaCompartida — Administración'
 admin.site.site_title = 'AulaCompartida'
 admin.site.index_title = 'Panel de administración'

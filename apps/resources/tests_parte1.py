@@ -9,6 +9,8 @@ from apps.academic.models import AnoAcademico, Asignatura, Carrera, Universidad
 from apps.resources.models import Archivo, Recurso
 from apps.users.models import User
 
+PDF_VALIDO = b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n'
+
 
 class Parte1Tests(TestCase):
     def setUp(self):
@@ -122,7 +124,7 @@ class Parte1Tests(TestCase):
 
     def test_bloque2_duplicado_sin_confirmar_no_crea_recurso(self):
         existente = self.crear_recurso('Recurso existente duplicado')
-        contenido = b'contenido identico parte 1'
+        contenido = PDF_VALIDO
         self.crear_archivo(existente, contenido)
         total_inicial = Recurso.objects.count()
 
@@ -144,7 +146,7 @@ class Parte1Tests(TestCase):
 
     def test_bloque2_duplicado_confirmado_publica_el_recurso(self):
         existente = self.crear_recurso('Recurso existente confirmado')
-        contenido = b'contenido identico confirmado'
+        contenido = PDF_VALIDO
         self.crear_archivo(existente, contenido)
         total_inicial = Recurso.objects.count()
 
@@ -230,7 +232,7 @@ class Parte1Tests(TestCase):
                 url_externa='https://www.youtube.com/watch?v=abc123',
                 archivo=SimpleUploadedFile(
                     'apunte.pdf',
-                    b'contenido apunte',
+                    PDF_VALIDO,
                     content_type='application/pdf',
                 ),
             ),

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load csp %}
 
 {% block title %}{{ recurso.titulo }} — AulaCompartida{% endblock %}
 
@@ -152,9 +153,9 @@
                      alt="Vista previa de {{ archivo_vigente.nombre_original }}"
                      class="mt-2 max-w-full rounded-lg">
               {% elif archivo_vigente.es_pdf %}
-                <embed type="application/pdf"
-                       src="{{ archivo_vigente.archivo.url }}"
-                       class="mt-2 w-full h-64 sm:h-96 rounded-lg">
+                <iframe src="{{ archivo_vigente.archivo.url }}"
+                        title="Vista previa del PDF"
+                        class="mt-2 w-full h-64 sm:h-96 rounded-lg"></iframe>
                 <p class="mt-2 text-xs text-gray-500">
                   Si la vista previa no carga, descarga el archivo para verlo.
                 </p>
@@ -242,7 +243,7 @@
           </div>
         </div>
       </div>
-      <script>
+      {% script %}
         (function () {
           var boton = document.getElementById('btn-anadir-coleccion');
           var panel = document.getElementById('panel-anadir-coleccion');
@@ -265,7 +266,7 @@
             }
           });
         })();
-      </script>
+      {% endscript %}
     {% endif %}
 
     <div class="mt-6 space-y-4">

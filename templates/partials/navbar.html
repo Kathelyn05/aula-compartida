@@ -1,3 +1,4 @@
+{% load csp %}
   <nav class="sticky top-0 z-40 border-b border-slate-200 bg-white shadow-sm">
     <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
       <a href="{% url 'core:home' %}" class="min-w-0 truncate text-lg font-bold text-blue-600 sm:text-xl">AulaCompartida</a>
@@ -80,7 +81,7 @@
     </div>
   </nav>
 
-  <script>
+  {% script %}
     const profileButton = document.getElementById('profile-button');
     const profileMenu = document.getElementById('profile-menu');
 
@@ -105,4 +106,4 @@
         }
       });
     }
-  </script>
+  {% endscript %}

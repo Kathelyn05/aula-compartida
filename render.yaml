@@ -22,7 +22,7 @@ services:
       - key: ALLOWED_HOSTS
         value: 'aula-compartida.onrender.com'
       - key: CSRF_TRUSTED_ORIGINS
-        value: 'https://aula-compartida.onrender.com,https://*.onrender.com'
+        value: 'https://aula-compartida.onrender.com'
       - key: B2_ACCESS_KEY_ID
         sync: false
       - key: B2_SECRET_ACCESS_KEY

@@ -1,6 +1,7 @@
 import hashlib
 import os
 
+import filetype
 from django import forms
 
 from apps.academic.models import Asignatura, Carrera
@@ -8,7 +9,18 @@ from apps.academic.models import Asignatura, Carrera
 from .models import Archivo, Etiqueta, Recurso, Solicitud
 
 ALLOWED_EXTENSIONS = {'.pdf', '.doc', '.docx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png'}
+MIME_PERMITIDOS_POR_EXTENSION = {
+    '.pdf': {'application/pdf'},
+    '.doc': {'application/msword'},
+    '.docx': {'application/vnd.openxmlformats-officedocument.wordprocessingml.document'},
+    '.ppt': {'application/vnd.ms-powerpoint'},
+    '.pptx': {'application/vnd.openxmlformats-officedocument.presentationml.presentation'},
+    '.jpg': {'image/jpeg'},
+    '.jpeg': {'image/jpeg'},
+    '.png': {'image/png'},
+}
 MAX_FILE_SIZE = 20 * 1024 * 1024
+MAX_HEADER_BYTES = 8192
 
 INPUT_CLASS = (
     "w-full rounded-lg border border-gray-300 px-3 py-2 "
@@ -22,6 +34,32 @@ def calcular_hash_sha256(uploaded_file):
         sha.update(chunk)
     uploaded_file.seek(0)
     return sha.hexdigest()
+
+
+def detectar_tipo_mime(uploaded_file, extension):
+    uploaded_file.seek(0)
+    cabecera = uploaded_file.read(MAX_HEADER_BYTES)
+    uploaded_file.seek(0)
+
+    tipo = filetype.guess(cabecera)
+    if tipo is None:
+        raise forms.ValidationError(
+            'No se pudo verificar el tipo real del archivo. '
+            'Asegúrate de que no esté dañado.'
+        )
+
+    extension_detectada = 'jpg' if tipo.extension == 'jpeg' else tipo.extension
+    extension_solicitada = 'jpg' if extension == '.jpeg' else extension.lstrip('.')
+    if extension_detectada != extension_solicitada:
+        raise forms.ValidationError(
+            'El contenido del archivo no coincide con su extensión.'
+        )
+
+    if tipo.mime not in MIME_PERMITIDOS_POR_EXTENSION[extension]:
+        raise forms.ValidationError(
+            'El tipo real del archivo no está permitido.'
+        )
+    return tipo.mime
 
 
 class SolicitudForm(forms.ModelForm):
@@ -105,6 +143,7 @@ class RecursoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.hash_calculado = None
+        self.tipo_mime_detectado = None
         self.duplicado_confirmado = False
         self.fields['titulo'].required = True
         self.fields['tipo'].required = True
@@ -195,6 +234,7 @@ class RecursoForm(forms.ModelForm):
             )
         if archivo.size > MAX_FILE_SIZE:
             raise forms.ValidationError('El archivo supera el tamaño máximo de 20 MB.')
+        self.tipo_mime_detectado = detectar_tipo_mime(archivo, ext)
         return archivo
 
     def clean(self):

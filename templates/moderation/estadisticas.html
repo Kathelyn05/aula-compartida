@@ -95,9 +95,10 @@
                 <span class="font-medium text-gray-700">{{ item.etiqueta }}</span>
                 <span class="text-gray-500">{{ item.total }} ({{ item.porcentaje }}%)</span>
               </div>
-              <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-gray-100">
-                <div class="h-2 rounded-full bg-blue-500" style="width: {{ item.porcentaje }}%"></div>
-              </div>
+              <progress class="progress-bar mt-1" value="{{ item.porcentaje }}" max="100"
+                        aria-label="{{ item.etiqueta }}: {{ item.porcentaje }}%">
+                {{ item.porcentaje }}%
+              </progress>
             </div>
           {% endfor %}
         </div>

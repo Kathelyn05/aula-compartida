@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load csp %}
 
 {% block title %}Publicar recurso — AulaCompartida{% endblock %}
 
@@ -96,8 +97,8 @@
   </form>
 </section>
 
-{{ asignaturas_json|json_script:"asignaturas-data" }}
-<script>
+<div id="asignaturas-data" data-asignaturas="{{ asignaturas_json }}" hidden></div>
+{% script %}
 (function () {
   var carreraSelect = document.getElementById('id_carrera');
   var asignaturaSelect = document.getElementById('id_asignatura');
@@ -107,7 +108,7 @@
 
   var asignaturas = [];
   try {
-    asignaturas = JSON.parse(dataEl.textContent) || [];
+    asignaturas = JSON.parse(dataEl.dataset.asignaturas) || [];
   } catch (e) {
     asignaturas = [];
   }
@@ -208,5 +209,5 @@
     actualizarTipo();
   }
 })();
-</script>
+{% endscript %}
 {% endblock %}

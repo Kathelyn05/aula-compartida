@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load csp %}
 
 {% block title %}{{ coleccion.nombre }} — AulaCompartida{% endblock %}
 
@@ -73,7 +74,7 @@
   </div>
 </section>
 
-<script>
+{% script %}
   (function () {
     var boton = document.getElementById('compartir-coleccion');
     var estado = document.getElementById('compartir-estado');
@@ -91,5 +92,5 @@
       }
     });
   })();
-</script>
+{% endscript %}
 {% endblock %}

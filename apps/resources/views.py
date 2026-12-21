@@ -1,3 +1,5 @@
+import json
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
@@ -8,9 +10,11 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django_ratelimit.decorators import ratelimit
 
 from apps.academic.models import Asignatura, Carrera
 from apps.interactions.forms import ComentarioForm, ReporteForm, ValoracionForm
@@ -142,6 +146,10 @@ class MisRecursosView(LoginRequiredMixin, ListView):
         )
 
 
+@method_decorator(
+    ratelimit(key='user', rate='10/m', method='POST', block=True),
+    name='post',
+)
 class RecursoCreateView(LoginRequiredMixin, View):
     template_name = 'resources/recurso_form.html'
 
@@ -171,17 +179,20 @@ class RecursoCreateView(LoginRequiredMixin, View):
             'form': form,
             'solicitud': solicitud,
             'carreras': Carrera.objects.filter(activa=True).order_by('nombre'),
-            'asignaturas_json': [
-                {
-                    'id': a.pk,
-                    'nombre': a.nombre,
-                    'carrera_id': a.ano.carrera_id,
-                    'carrera_nombre': a.ano.carrera.nombre,
-                    'ano_id': a.ano_id,
-                    'ano_numero': a.ano.numero,
-                }
-                for a in asignaturas
-            ],
+            'asignaturas_json': json.dumps(
+                [
+                    {
+                        'id': a.pk,
+                        'nombre': a.nombre,
+                        'carrera_id': a.ano.carrera_id,
+                        'carrera_nombre': a.ano.carrera.nombre,
+                        'ano_id': a.ano_id,
+                        'ano_numero': a.ano.numero,
+                    }
+                    for a in asignaturas
+                ],
+                ensure_ascii=False,
+            ),
         }
 
     def get(self, request):
@@ -238,7 +249,7 @@ class RecursoCreateView(LoginRequiredMixin, View):
                         recurso=recurso,
                         archivo=uploaded_file,
                         nombre_original=uploaded_file.name,
-                        tipo_mime=getattr(uploaded_file, 'content_type', '') or '',
+                        tipo_mime=form.tipo_mime_detectado or 'application/octet-stream',
                         tamano_bytes=uploaded_file.size or 0,
                         hash_sha256=hash_sha256,
                         es_vigente=True,
@@ -329,7 +340,7 @@ class RecursoUpdateView(LoginRequiredMixin, UpdateView):
                         recurso=recurso,
                         archivo=archivo,
                         nombre_original=archivo.name,
-                        tipo_mime=getattr(archivo, 'content_type', '') or '',
+                        tipo_mime=form.tipo_mime_detectado or 'application/octet-stream',
                         tamano_bytes=archivo.size or 0,
                         hash_sha256=hash_sha256,
                         es_vigente=True,

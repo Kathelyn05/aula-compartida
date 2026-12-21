@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load csp %}
 
 {% block title %}Buscar recursos — AulaCompartida{% endblock %}
 
@@ -129,7 +130,7 @@
   {% endif %}
 </section>
 
-<script>
+{% script %}
   const carreraSelect = document.getElementById('filtro-carrera');
   const anoSelect = document.getElementById('filtro-ano');
   const asignaturaSelect = document.getElementById('filtro-asignatura');
@@ -183,5 +184,5 @@
   anoSelect.addEventListener('change', filtrarAsignaturas);
   filtrarAnos();
   filtrarAsignaturas();
-</script>
+{% endscript %}
 {% endblock %}

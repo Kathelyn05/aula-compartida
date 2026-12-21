@@ -9,6 +9,8 @@ from apps.academic.models import AnoAcademico, Asignatura, Carrera, Universidad
 from apps.resources.models import Archivo, Recurso
 from apps.users.models import User
 
+PDF_VALIDO = b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n'
+
 
 class B4AdminModeracionTests(TestCase):
     def setUp(self):
@@ -116,7 +118,7 @@ class B4AdminModeracionTests(TestCase):
                 'descripcion': 'Debe quedar pendiente',
                 'tipo': Recurso.Tipo.APUNTE,
                 'asignatura': self.asignatura.pk,
-                'archivo': SimpleUploadedFile('publicado.pdf', b'publicado', content_type='application/pdf'),
+                'archivo': SimpleUploadedFile('publicado.pdf', PDF_VALIDO, content_type='application/pdf'),
             },
         )
 

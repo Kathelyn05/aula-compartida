@@ -54,7 +54,8 @@ class VistaPreviaArchivosTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<details')
         self.assertContains(response, 'Vista previa')
-        self.assertContains(response, 'type="application/pdf"')
+        self.assertContains(response, '<iframe')
+        self.assertContains(response, 'title="Vista previa del PDF"')
         self.assertContains(response, f'src="{self.archivo.archivo.url}"')
         self.assertContains(response, 'h-64')
         self.assertContains(response, 'sm:h-96')
@@ -86,6 +87,7 @@ class VistaPreviaArchivosTests(TestCase):
         self.assertNotContains(response, 'Vista previa')
         self.assertNotContains(response, 'application/pdf')
         self.assertNotContains(response, '<embed')
+        self.assertNotContains(response, '<iframe')
         self.assertNotContains(response, archivo.archivo.url)
 
     def test_propiedades_de_tipo_de_archivo(self):

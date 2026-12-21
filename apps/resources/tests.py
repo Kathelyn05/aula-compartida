@@ -14,6 +14,9 @@ from apps.resources.forms import MAX_FILE_SIZE
 from apps.resources.models import Archivo, Recurso
 from apps.users.models import User
 
+PDF_VALIDO = b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n'
+PNG_VALIDO = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
+
 
 class ResourcesBasicTests(TestCase):
     def setUp(self):
@@ -73,7 +76,7 @@ class ResourcesBasicTests(TestCase):
         )
         return archivo
 
-    def publicar(self, nombre, contenido):
+    def publicar(self, nombre, contenido, content_type='application/pdf'):
         return self.client.post(
             reverse('resources:recurso_create'),
             {
@@ -81,13 +84,13 @@ class ResourcesBasicTests(TestCase):
                 'descripcion': 'Descripción de prueba',
                 'tipo': Recurso.Tipo.APUNTE,
                 'asignatura': self.asignatura.pk,
-                'archivo': SimpleUploadedFile(nombre, contenido, content_type='application/pdf'),
+                'archivo': SimpleUploadedFile(nombre, contenido, content_type=content_type),
             },
         )
 
     def test_publicacion_exitosa_crea_recurso_y_archivo(self):
         self.client.force_login(self.usuario)
-        contenido = b'contenido de la publicacion'
+        contenido = PDF_VALIDO
 
         response = self.publicar('apunte-b5.pdf', contenido)
 
@@ -194,7 +197,7 @@ class ResourcesBasicTests(TestCase):
     def test_recurso_creado_desde_vista_es_pendiente(self):
         self.client.force_login(self.usuario)
 
-        response = self.publicar('estado-vista-b5.pdf', b'contenido de prueba')
+        response = self.publicar('estado-vista-b5.pdf', PDF_VALIDO)
 
         self.assertEqual(response.status_code, 302)
         recurso = Recurso.objects.get(titulo='Publicación B5')
@@ -242,3 +245,52 @@ class ResourcesBasicTests(TestCase):
 
         self.assertIsNone(recurso.autor)
         self.assertEqual(recurso.nombre_autor, 'Autor eliminado')
+
+    def test_s8_rechaza_pdf_con_contenido_falso(self):
+        self.client.force_login(self.usuario)
+
+        response = self.publicar('falso.pdf', b'esto no es un pdf')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('archivo', response.context['form'].errors)
+        self.assertFalse(Recurso.objects.filter(titulo='Publicación B5').exists())
+        self.assertFalse(Archivo.objects.exists())
+
+    def test_s8_rechaza_extension_que_no_coincide_con_magic_bytes(self):
+        self.client.force_login(self.usuario)
+
+        response = self.publicar('disfrazado.pdf', PNG_VALIDO, content_type='image/png')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            'El contenido del archivo no coincide con su extensión.',
+            str(response.context['form'].errors['archivo']),
+        )
+        self.assertFalse(Archivo.objects.exists())
+
+    def test_s8_guarda_mime_detectado_y_no_el_del_cliente(self):
+        self.client.force_login(self.usuario)
+
+        response = self.publicar(
+            'apunte-real.pdf',
+            PDF_VALIDO,
+            content_type='application/x-msdownload',
+        )
+
+        self.assertEqual(response.status_code, 302)
+        archivo = Archivo.objects.get()
+        self.assertEqual(archivo.tipo_mime, 'application/pdf')
+
+    def test_s8_acepta_imagen_png_valida(self):
+        self.client.force_login(self.usuario)
+
+        response = self.publicar(
+            'imagen.png',
+            PNG_VALIDO,
+            content_type='application/octet-stream',
+        )
+
+        self.assertEqual(response.status_code, 302)
+        archivo = Archivo.objects.get()
+        self.assertEqual(archivo.nombre_original, 'imagen.png')
+        self.assertEqual(archivo.tipo_mime, 'image/png')
